@@ -6,6 +6,22 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 const supabaseKey = supabaseAnonKey || supabasePublishableKey;
 
+const getProjectRef = (url: string) => {
+  try {
+    const u = new URL(url);
+    const m = u.hostname.match(/^([a-z0-9-]+)\.supabase\.co$/i);
+    return m ? m[1] : '';
+  } catch {
+    return '';
+  }
+};
+
+export const SUPABASE_PUBLIC_KEY = supabaseKey;
+export const SUPABASE_PROJECT_REF = getProjectRef(supabaseUrl);
+export const SUPABASE_FUNCTIONS_BASE_URL = SUPABASE_PROJECT_REF
+  ? `https://${SUPABASE_PROJECT_REF}.functions.supabase.co`
+  : '';
+
 const USE_LOCAL_MOCK = import.meta.env.VITE_USE_LOCAL_MOCK === 'true';
 
 const createSupabaseClient = () => {

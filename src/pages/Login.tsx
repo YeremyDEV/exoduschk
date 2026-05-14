@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Mail, Shield, Send, User } from 'lucide-react';
-import { supabase } from '../utils/supabase';
+import { supabase, SUPABASE_FUNCTIONS_BASE_URL, SUPABASE_PUBLIC_KEY } from '../utils/supabase';
 import BackgroundEffects from '../components/BackgroundEffects';
 
 const Login = () => {
@@ -17,14 +17,34 @@ const Login = () => {
   const location = useLocation();
   const registered = Boolean((location.state as any)?.registered);
 
-  const startOtp = async () => {
-    const res: any = await supabase.functions.invoke('tg-login-request', {
-      body: { telegramId: telegramId.trim(), username: username.trim() },
+  const callPublicFunction = async (name: string, body: any) => {
+    const isLocalMock = Boolean((supabase as any).__internal);
+    if (isLocalMock) return (supabase as any).functions.invoke(name, { body });
+
+    if (!SUPABASE_FUNCTIONS_BASE_URL || !SUPABASE_PUBLIC_KEY) {
+      return { data: null, error: { message: 'missing_supabase_env' } };
+    }
+
+    const res = await fetch(`${SUPABASE_FUNCTIONS_BASE_URL}/${name}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_PUBLIC_KEY,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
     });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return { data: null, error: { message: String(data?.error || `http_${res.status}`) } };
+    return { data, error: null };
+  };
+
+  const startOtp = async () => {
+    const res: any = await callPublicFunction('tg-login-request', { telegramId: telegramId.trim(), username: username.trim() });
     if (res?.error) {
       const msg = String(res.error?.message || '');
       if (msg.includes('telegram_not_connected')) throw new Error('Conecta el bot de Telegram primero (envía /start al bot).');
       if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
+      if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
       throw new Error('No se pudo solicitar el OTP.');
     }
     setChallengeId(String(res?.data?.challengeId || ''));
@@ -51,14 +71,13 @@ const Login = () => {
     setError(null);
     try {
       const code = otpCode.trim();
-      const res: any = await supabase.functions.invoke('tg-login-verify', {
-        body: { telegramId: telegramId.trim(), username: username.trim(), code, challengeId },
-      });
+      const res: any = await callPublicFunction('tg-login-verify', { telegramId: telegramId.trim(), username: username.trim(), code, challengeId });
       if (res?.error) {
         const msg = String(res.error?.message || '');
         if (msg.includes('wrong_code')) throw new Error('Código OTP inválido.');
         if (msg.includes('no_active_challenge')) throw new Error('OTP expiró. Solicita uno nuevo.');
         if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
+        if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
         throw new Error('Falló la verificación OTP.');
       }
 

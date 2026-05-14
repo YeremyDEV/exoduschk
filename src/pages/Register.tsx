@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import { KeySquare, Send, Shield, User } from 'lucide-react';
-import { supabase } from '../utils/supabase';
+import { supabase, SUPABASE_FUNCTIONS_BASE_URL, SUPABASE_PUBLIC_KEY } from '../utils/supabase';
 import BackgroundEffects from '../components/BackgroundEffects';
 
 const Register = () => {
@@ -12,6 +12,28 @@ const Register = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+
+  const callPublicFunction = async (name: string, body: any) => {
+    const isLocalMock = Boolean((supabase as any).__internal);
+    if (isLocalMock) return (supabase as any).functions.invoke(name, { body });
+
+    if (!SUPABASE_FUNCTIONS_BASE_URL || !SUPABASE_PUBLIC_KEY) {
+      return { data: null, error: { message: 'missing_supabase_env' } };
+    }
+
+    const res = await fetch(`${SUPABASE_FUNCTIONS_BASE_URL}/${name}`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_PUBLIC_KEY,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return { data: null, error: { message: String(data?.error || `http_${res.status}`) } };
+    return { data, error: null };
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,14 +48,13 @@ const Register = () => {
       if (!tg || !un || !kc) {
         throw new Error('Missing required fields');
       }
-      const res: any = await supabase.functions.invoke('tg-register', {
-        body: { telegramId: tg, username: un, keyCode: kc },
-      });
+      const res: any = await callPublicFunction('tg-register', { telegramId: tg, username: un, keyCode: kc });
 
       if (res?.error) {
         const msg = String(res.error?.message || '');
         if (msg.includes('invalid_or_used_license')) throw new Error('Invalid or used license key');
         if (msg.includes('already_registered')) throw new Error('Account already exists for this Telegram ID or Username');
+        if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
         throw new Error('Registration failed');
       }
 
