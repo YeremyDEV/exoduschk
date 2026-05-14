@@ -21,14 +21,19 @@ const Register = () => {
       return { data: null, error: { message: 'missing_supabase_env' } };
     }
 
-    const res = await fetch(`${SUPABASE_FUNCTIONS_BASE_URL}/${name}`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_PUBLIC_KEY,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${SUPABASE_FUNCTIONS_BASE_URL}/${name}`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_PUBLIC_KEY,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      return { data: null, error: { message: 'network_error' } };
+    }
 
     const data = await res.json().catch(() => null);
     if (!res.ok) return { data: null, error: { message: String(data?.error || `http_${res.status}`) } };
@@ -55,6 +60,7 @@ const Register = () => {
         if (msg.includes('invalid_or_used_license')) throw new Error('Invalid or used license key');
         if (msg.includes('already_registered')) throw new Error('Account already exists for this Telegram ID or Username');
         if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
+        if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
         throw new Error('Registration failed');
       }
 

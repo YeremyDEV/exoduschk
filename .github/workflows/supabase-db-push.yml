@@ -3,8 +3,7 @@ name: Supabase DB Push
 on:
   push:
     branches: [main]
-    paths:
-      - "supabase/**"
+  workflow_dispatch:
 
 jobs:
   push:

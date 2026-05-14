@@ -25,14 +25,19 @@ const Login = () => {
       return { data: null, error: { message: 'missing_supabase_env' } };
     }
 
-    const res = await fetch(`${SUPABASE_FUNCTIONS_BASE_URL}/${name}`, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_PUBLIC_KEY,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
+    let res: Response;
+    try {
+      res = await fetch(`${SUPABASE_FUNCTIONS_BASE_URL}/${name}`, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_PUBLIC_KEY,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+    } catch {
+      return { data: null, error: { message: 'network_error' } };
+    }
     const data = await res.json().catch(() => null);
     if (!res.ok) return { data: null, error: { message: String(data?.error || `http_${res.status}`) } };
     return { data, error: null };
@@ -45,6 +50,7 @@ const Login = () => {
       if (msg.includes('telegram_not_connected')) throw new Error('Conecta el bot de Telegram primero (envía /start al bot).');
       if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
       if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
+      if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
       throw new Error('No se pudo solicitar el OTP.');
     }
     setChallengeId(String(res?.data?.challengeId || ''));
