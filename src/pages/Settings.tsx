@@ -52,7 +52,11 @@ const Settings = () => {
           <div className="space-y-3 text-[10px] font-mono uppercase tracking-widest text-gray-500">
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
               <span>OTP</span>
-              <span className={profile?.otp_enabled ? 'text-hacking-green font-black' : 'text-gray-400 font-black'}>{profile?.otp_enabled ? 'ENABLED' : 'DISABLED'}</span>
+              <span className="text-hacking-green font-black">REQUIRED</span>
+            </div>
+            <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
+              <span>Last OTP</span>
+              <span className="text-white font-black">{profile?.last_otp_verified_at ? 'OK' : 'NONE'}</span>
             </div>
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
               <span>Session</span>

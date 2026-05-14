@@ -17,7 +17,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 
 // Route guard for protected routes
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
   
   if (loading) {
     return (
@@ -29,6 +29,20 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   }
   
   if (!user) return <Navigate to="/login" replace />;
+
+  if (!profile) {
+    return (
+      <div className="h-screen w-screen flex flex-col items-center justify-center bg-dark text-hacking-green font-mono">
+        <div className="w-12 h-12 border-4 border-hacking-green/20 border-t-hacking-green rounded-full animate-spin mb-4" />
+        <p className="animate-pulse">SYNCING_PROFILE...</p>
+      </div>
+    );
+  }
+
+  const last = profile.last_otp_verified_at ? Date.parse(profile.last_otp_verified_at) : 0;
+  const ageMs = Date.now() - (Number.isFinite(last) ? last : 0);
+  const maxAgeMs = 12 * 60 * 60 * 1000;
+  if (!last || ageMs > maxAgeMs) return <Navigate to="/login" replace />;
   
   return <>{children}</>;
 };

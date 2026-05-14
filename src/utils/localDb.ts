@@ -461,6 +461,109 @@ export const localSupabase = {
       }
       return { error: null };
     },
+    setSession: async (_session: any) => {
+      const sessionStr = localStorage.getItem('exodus_session');
+      return { data: { session: sessionStr ? JSON.parse(sessionStr) : null }, error: null };
+    },
+  },
+  functions: {
+    invoke: async (name: string, options?: { body?: any }) => {
+      const body = options?.body ?? {};
+
+      if (name === 'tg-register') {
+        const db = getLocalDB();
+        const telegramId = String(body?.telegramId ?? '').trim();
+        const username = String(body?.username ?? '').trim().replace(/^@/, '');
+        const keyCode = String(body?.keyCode ?? '').trim();
+        if (!telegramId || !username || !keyCode) return { data: null, error: { message: 'missing_fields' } };
+
+        const usernameTaken = db.profiles.some((p: any) => String(p.username).toLowerCase() === username.toLowerCase());
+        const telegramTaken = db.profiles.some((p: any) => String(p.telegram_id).toLowerCase() === telegramId.toLowerCase());
+        if (usernameTaken || telegramTaken) return { data: null, error: { message: 'already_registered' } };
+
+        const license = (db.licenses || []).find((l: any) => String(l.key).trim() === keyCode && l.status === 'AVAILABLE');
+        if (!license) return { data: null, error: { message: 'invalid_or_used_license' } };
+
+        const newUser = { id: generateId('usr'), email: `${telegramId}@exoduschk.local` };
+        db.users.push({ ...newUser, password: `Exo_${telegramId}!`, telegram_id: telegramId });
+
+        const plan = (db.plans || []).find((p: any) => p.id === license.plan_id) || null;
+        const planName = String(plan?.name || 'FREE').toUpperCase();
+        const subscription_status = planName === 'PREMIUM' ? 'PREMIUM' : planName === 'LIFETIME' ? 'LIFETIME' : 'FREE';
+        const credits = subscription_status === 'PREMIUM' ? 2000 : subscription_status === 'LIFETIME' ? 99999 : 0;
+
+        const newProfile = {
+          id: newUser.id,
+          username,
+          telegram_id: telegramId,
+          telegram_chat_id: 'local',
+          telegram_verified: true,
+          balance: 0,
+          subscription_status,
+          credits,
+          otp_enabled: true,
+          role: 'USER',
+          created_at: nowIso(),
+        };
+        db.profiles.push(newProfile);
+
+        license.status = 'ASSIGNED';
+        license.assigned_user_id = newUser.id;
+        license.updated_at = nowIso();
+
+        saveLocalDB(db);
+        notifyRealtime('profiles', 'INSERT', { eventType: 'INSERT', new: newProfile, old: null });
+        notifyRealtime('licenses', 'UPDATE', { eventType: 'UPDATE', new: license, old: null });
+
+        return { data: { ok: true }, error: null };
+      }
+
+      if (name === 'tg-login-request') {
+        const db = getLocalDB();
+        const telegramId = String(body?.telegramId ?? '').trim();
+        const username = String(body?.username ?? '').trim().replace(/^@/, '');
+        if (!telegramId || !username) return { data: null, error: { message: 'missing_fields' } };
+
+        const profile = db.profiles.find((p: any) => String(p.telegram_id) === telegramId);
+        if (!profile || String(profile.username) !== username) return { data: null, error: { message: 'invalid_credentials' } };
+
+        const id = generateId('otp');
+        const challenge = { id, telegram_id: telegramId, code: '000000', expires_at: Date.now() + 5 * 60 * 1000, consumed_at: 0 };
+        localStorage.setItem('exodus_local_otp', JSON.stringify(challenge));
+        return { data: { ok: true, challengeId: id }, error: null };
+      }
+
+      if (name === 'tg-login-verify') {
+        const db = getLocalDB();
+        const telegramId = String(body?.telegramId ?? '').trim();
+        const username = String(body?.username ?? '').trim().replace(/^@/, '');
+        const code = String(body?.code ?? '').trim();
+        const challengeId = String(body?.challengeId ?? '').trim();
+        if (!telegramId || !username || !code) return { data: null, error: { message: 'invalid_request' } };
+
+        const profile = db.profiles.find((p: any) => String(p.telegram_id) === telegramId);
+        if (!profile || String(profile.username) !== username) return { data: null, error: { message: 'invalid_credentials' } };
+
+        const stored = localStorage.getItem('exodus_local_otp');
+        const challenge = stored ? JSON.parse(stored) : null;
+        if (!challenge || (challengeId && String(challenge.id) !== challengeId)) return { data: null, error: { message: 'no_active_challenge' } };
+        if (Date.now() > Number(challenge.expires_at || 0)) return { data: null, error: { message: 'no_active_challenge' } };
+        if (String(code) !== String(challenge.code)) return { data: null, error: { message: 'wrong_code' } };
+
+        profile.last_otp_verified_at = nowIso();
+        saveLocalDB(db);
+        notifyRealtime('profiles', 'UPDATE', { eventType: 'UPDATE', new: profile, old: null });
+
+        const user = db.users.find((u: any) => u.id === profile.id) || { id: profile.id, email: `${telegramId}@exoduschk.local` };
+        const session = { user: { id: user.id, email: user.email } };
+        localStorage.setItem('exodus_session', JSON.stringify(session));
+        notifyAuthChange('SIGNED_IN', session);
+
+        return { data: { ok: true, session: { access_token: 'local', refresh_token: 'local' } }, error: null };
+      }
+
+      return { data: null, error: { message: 'function_not_implemented' } };
+    },
   },
   from: (table: string) => {
     const state = {

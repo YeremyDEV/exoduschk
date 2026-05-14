@@ -23,11 +23,14 @@ export type Profile = {
   id: string;
   username: string;
   telegram_id: string;
+  telegram_chat_id?: string | null;
+  telegram_verified?: boolean;
   balance: number;
   subscription_status: 'FREE' | 'PREMIUM' | 'LIFETIME' | 'EXPIRED';
   credits: number;
   avatar_url?: string;
   otp_enabled: boolean;
+  last_otp_verified_at?: string | null;
   role?: 'ADMIN' | 'MODERATOR' | 'USER';
   created_at: string;
 };
