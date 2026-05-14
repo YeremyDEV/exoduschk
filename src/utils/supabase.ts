@@ -3,15 +3,17 @@ import { localSupabase } from './localDb';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+const supabaseKey = supabaseAnonKey || supabasePublishableKey;
 
 const USE_LOCAL_MOCK = import.meta.env.VITE_USE_LOCAL_MOCK === 'true';
 
 const createSupabaseClient = () => {
   if (USE_LOCAL_MOCK) return localSupabase as any;
   
-  if (!supabaseUrl || !supabaseAnonKey) return localSupabase as any;
+  if (!supabaseUrl || !supabaseKey) return localSupabase as any;
   
-  return createClient(supabaseUrl, supabaseAnonKey);
+  return createClient(supabaseUrl, supabaseKey);
 };
 
 export const supabase = createSupabaseClient();
