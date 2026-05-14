@@ -27,6 +27,7 @@ const Register = () => {
         method: 'POST',
         headers: {
           apikey: SUPABASE_PUBLIC_KEY,
+          Authorization: `Bearer ${SUPABASE_PUBLIC_KEY}`,
           'content-type': 'application/json',
         },
         body: JSON.stringify(body),
@@ -61,6 +62,8 @@ const Register = () => {
         if (msg.includes('already_registered')) throw new Error('Account already exists for this Telegram ID or Username');
         if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
         if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
+        if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
+        if (msg.includes('http_404')) throw new Error('La función tg-register no está desplegada en Supabase.');
         throw new Error('Registration failed');
       }
 

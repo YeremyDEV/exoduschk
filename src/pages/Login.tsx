@@ -31,6 +31,7 @@ const Login = () => {
         method: 'POST',
         headers: {
           apikey: SUPABASE_PUBLIC_KEY,
+          Authorization: `Bearer ${SUPABASE_PUBLIC_KEY}`,
           'content-type': 'application/json',
         },
         body: JSON.stringify(body),
@@ -51,6 +52,8 @@ const Login = () => {
       if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
       if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
       if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
+      if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
+      if (msg.includes('http_404')) throw new Error('La función tg-login-request no está desplegada en Supabase.');
       throw new Error('No se pudo solicitar el OTP.');
     }
     setChallengeId(String(res?.data?.challengeId || ''));
