@@ -20,7 +20,7 @@ const Login = () => {
 
     try {
       const { error: authError } = await supabase.auth.signInWithPassword({
-        email: telegramId.includes('@') ? telegramId : `${telegramId}@exoduschk.local`,
+        email: telegramId.includes('@') ? telegramId : `${telegramId}@exoduschk.com`,
         password,
       });
 

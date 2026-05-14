@@ -45,7 +45,7 @@ const Register = () => {
       const credits = subscription_status === 'PREMIUM' ? 2000 : subscription_status === 'LIFETIME' ? 99999 : 0;
 
       const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: `${tg}@exoduschk.local`,
+        email: `${tg}@exoduschk.com`,
         password,
         options: {
           data: {
