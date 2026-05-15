@@ -49,11 +49,14 @@ export default async (req: Request) => {
 
     if (error) return json200({ ok: true, updated: false });
 
-    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1500);
+    fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ chat_id: telegramChatId, text: "Telegram connected" }),
-    }).catch(() => null);
+      signal: controller.signal,
+    }).catch(() => null).finally(() => clearTimeout(timeout));
 
     return json200({ ok: true, updated: true });
   } catch (_e) {
