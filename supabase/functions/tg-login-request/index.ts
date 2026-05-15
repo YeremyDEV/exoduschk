@@ -16,12 +16,19 @@ const sha256Hex = async (input: string) => {
 
 const botSendMessage = async (token: string, chatId: string, text: string) => {
   const url = `https://api.telegram.org/bot${token}/sendMessage`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ chat_id: chatId, text }),
-  });
-  if (!res.ok) throw new Error(`telegram_send_failed:${res.status}`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`telegram_send_failed:${res.status}`);
+  } finally {
+    clearTimeout(timeout);
+  }
 };
 
 export default async (req: Request) => {
@@ -69,7 +76,11 @@ export default async (req: Request) => {
       `Code: ${code}\n` +
       `Expires: 5 minutes`;
 
-    await botSendMessage(botToken, String(profile.telegram_chat_id), message);
+    try {
+      await botSendMessage(botToken, String(profile.telegram_chat_id), message);
+    } catch (e) {
+      return json(500, { error: "telegram_send_failed", detail: String(e) });
+    }
 
     return json(200, { ok: true, challengeId: inserted.id });
   } catch (_e) {
