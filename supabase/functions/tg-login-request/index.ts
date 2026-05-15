@@ -29,7 +29,7 @@ export default async (req: Request) => {
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
-    const serviceRole = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const serviceRole = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "") || (Deno.env.get("SERVICE_ROLE_KEY") ?? "");
     const botToken = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
     if (!supabaseUrl || !serviceRole) return json(500, { error: "missing_supabase_service_role" });
     if (!botToken) return json(500, { error: "missing_telegram_bot_token" });
