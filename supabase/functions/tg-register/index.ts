@@ -1,5 +1,3 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
 const corsHeaders = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
@@ -31,6 +29,7 @@ export default async (req: Request) => {
     if (!supabaseUrl || !serviceRole) return json(500, { error: "missing_supabase_service_role" });
     if (!pepper) return json(500, { error: "missing_auth_pepper" });
 
+    const { createClient } = await import("npm:@supabase/supabase-js@2");
     const supabase = createClient(supabaseUrl, serviceRole);
 
     const body = await req.json().catch(() => null);

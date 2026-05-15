@@ -1,5 +1,3 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
-
 const json200 = (body: unknown) =>
   new Response(JSON.stringify(body ?? {}), {
     status: 200,
@@ -31,6 +29,7 @@ export default async (req: Request) => {
     if (!botToken) return json200({ ok: true });
 
     const serviceRole = getServiceRoleKey();
+    const { createClient } = await import("npm:@supabase/supabase-js@2");
     const supabase = createClient(supabaseUrl, serviceRole, { auth: { persistSession: false } });
 
     const update = await req.json().catch(() => null);
