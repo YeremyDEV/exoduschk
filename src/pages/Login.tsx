@@ -1,16 +1,13 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
-import { Mail, Shield, Send, User } from 'lucide-react';
+import { Lock, Send, Shield, User } from 'lucide-react';
 import { supabase, SUPABASE_FUNCTIONS_BASE_URL, SUPABASE_PUBLIC_KEY } from '../utils/supabase';
 import BackgroundEffects from '../components/BackgroundEffects';
 
 const Login = () => {
-  const [telegramId, setTelegramId] = useState('');
   const [username, setUsername] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [step, setStep] = useState<'CREDENTIALS' | 'OTP'>('CREDENTIALS');
-  const [challengeId, setChallengeId] = useState<string>('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -44,59 +41,28 @@ const Login = () => {
     return { data, error: null };
   };
 
-  const startOtp = async () => {
-    const res: any = await callPublicFunction('tg-login-request', { telegramId: telegramId.trim(), username: username.trim() });
-    if (res?.error) {
-      const msg = String(res.error?.message || '');
-      if (msg.includes('telegram_not_connected')) throw new Error('Conecta el bot de Telegram primero (envía /start al bot).');
-      if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
-      if (msg.includes('otp_insert_failed')) throw new Error('No se pudo crear el OTP (verifica que exista la tabla otp_challenges y sus migraciones).');
-      if (msg.includes('missing_telegram_bot_token')) throw new Error('Falta configurar TELEGRAM_BOT_TOKEN en Supabase (Edge Functions → Secrets).');
-      if (msg.includes('missing_supabase_service_role')) throw new Error('Falta configurar SUPABASE_SERVICE_ROLE_KEY en Supabase (Edge Functions → Secrets).');
-      if (msg.includes('telegram_send_failed')) throw new Error('Telegram no pudo enviar el mensaje. Asegúrate de haber enviado /start al bot.');
-      if (msg.includes('profile_missing')) throw new Error('Perfil no encontrado (revisa la tabla profiles).');
-      if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
-      if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
-      if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
-      if (msg.includes('http_404')) throw new Error('La función tg-login-request no está desplegada en Supabase.');
-      throw new Error(`No se pudo solicitar el OTP: ${msg || 'unknown_error'}`);
-    }
-    setChallengeId(String(res?.data?.challengeId || ''));
-    setStep('OTP');
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
     try {
-      await startOtp();
-    } catch (err: any) {
-      setError(err.message || 'Invalid login credentials');
-    } finally {
-      setLoading(false);
-    }
-  };
+      const un = username.trim().replace(/^@/, '');
+      const pw = password;
+      if (!un || !pw) throw new Error('Missing credentials');
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    try {
-      const code = otpCode.trim();
-      const res: any = await callPublicFunction('tg-login-verify', { telegramId: telegramId.trim(), username: username.trim(), code, challengeId });
+      const res: any = await callPublicFunction('tg-login-verify', { username: un, password: pw });
       if (res?.error) {
         const msg = String(res.error?.message || '');
-        if (msg.includes('wrong_code')) throw new Error('Código OTP inválido.');
-        if (msg.includes('no_active_challenge')) throw new Error('OTP expiró. Solicita uno nuevo.');
-        if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
-        if (msg.includes('missing_auth_pepper')) throw new Error('Falta configurar AUTH_PEPPER en Supabase (Edge Functions → Secrets).');
+        if (msg.includes('invalid_credentials')) throw new Error('Username o contraseña inválidos.');
+        if (msg.includes('auth_token_failed')) throw new Error('Login falló (password incorrecta o usuario inválido).');
+        if (msg.includes('auth_token_missing')) throw new Error('Sesión inválida.');
         if (msg.includes('missing_supabase_service_role')) throw new Error('Falta configurar SUPABASE_SERVICE_ROLE_KEY en Supabase (Edge Functions → Secrets).');
         if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
+        if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
         if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
-        if (msg.includes('http_404')) throw new Error('La función tg-login-verify no está desplegada en Supabase.');
-        throw new Error('Falló la verificación OTP.');
+        if (msg.includes('http_404')) throw new Error('La función de login no está desplegada en Supabase.');
+        throw new Error(`No se pudo iniciar sesión: ${msg || 'unknown_error'}`);
       }
 
       const session = res?.data?.session;
@@ -107,12 +73,9 @@ const Login = () => {
       const { error: setErr } = await supabase.auth.setSession({ access_token, refresh_token });
       if (setErr) throw setErr;
 
-      setOtpCode('');
-      setStep('CREDENTIALS');
-      setChallengeId('');
       navigate('/dashboard');
     } catch (err: any) {
-      setError(err.message || 'OTP verification failed');
+      setError(err.message || 'Invalid login credentials');
     } finally {
       setLoading(false);
     }
@@ -140,10 +103,10 @@ const Login = () => {
         </div>
 
         <div className="card-hacking bg-dark-lighter/40 backdrop-blur-xl border-hacking-green/20">
-          <form onSubmit={step === 'OTP' ? handleVerifyOtp : handleLogin} className="space-y-6">
-            {registered && step !== 'OTP' && (
+          <form onSubmit={handleLogin} className="space-y-6">
+            {registered && (
               <div className="p-3 bg-hacking-green/10 border border-hacking-green/30 rounded-lg text-hacking-green text-[10px] font-mono uppercase">
-                ACCOUNT_CREATED: Conecta el bot (envía /start) y luego solicita tu OTP.
+                ACCOUNT_CREATED: Inicia sesión con tu username y contraseña.
               </div>
             )}
             {error && (
@@ -152,95 +115,42 @@ const Login = () => {
               </div>
             )}
 
-            {step === 'OTP' ? (
-              <div className="space-y-2">
-                <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">OTP Code</label>
-                <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
-                  <input
-                    required
-                    type="text"
-                    placeholder="6-digit code"
-                    className="input-hacking w-full pl-12"
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={async () => {
-                      setLoading(true);
-                      setError(null);
-                      try {
-                        await startOtp();
-                      } catch (err: any) {
-                        setError(err.message || 'OTP request failed');
-                      } finally {
-                        setLoading(false);
-                      }
-                    }}
-                    className="w-full py-2 border border-dark-border rounded-lg text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-all uppercase tracking-widest font-bold"
-                    title="Request new OTP"
-                  >
-                    Resend OTP
-                  </button>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={async () => {
-                      setStep('CREDENTIALS');
-                      setOtpCode('');
-                      setChallengeId('');
-                    }}
-                    className="w-full py-2 border border-dark-border rounded-lg text-xs text-gray-400 hover:text-white hover:bg-white/5 transition-all uppercase tracking-widest font-bold"
-                    title="Cancel"
-                  >
-                    Cancel
-                  </button>
-                </div>
+            <div className="space-y-2">
+              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Username</label>
+              <div className="relative">
+                <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                <input
+                  required
+                  type="text"
+                  placeholder="Username"
+                  className="input-hacking w-full pl-12"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
               </div>
-            ) : (
-              <>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Telegram ID</label>
-                  <div className="relative">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
-                    <input
-                      required
-                      type="text"
-                      placeholder="Telegram ID"
-                      className="input-hacking w-full pl-12"
-                      value={telegramId}
-                      onChange={(e) => setTelegramId(e.target.value)}
-                    />
-                  </div>
-                </div>
+            </div>
 
-                <div className="space-y-2">
-                  <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Username</label>
-                  <div className="relative">
-                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
-                    <input
-                      required
-                      type="text"
-                      placeholder="Username"
-                      className="input-hacking w-full pl-12"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </>
-            )}
+            <div className="space-y-2">
+              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                <input
+                  required
+                  type="password"
+                  placeholder="Password"
+                  className="input-hacking w-full pl-12"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+            </div>
 
             <button 
               disabled={loading}
               type="submit" 
               className="btn-primary w-full flex items-center justify-center gap-2 group"
             >
-              {loading ? 'AUTHENTICATING...' : step === 'OTP' ? 'VERIFY_OTP' : 'REQUEST_OTP'}
+              {loading ? 'AUTHENTICATING...' : 'LOGIN'}
               <Shield size={18} className={loading ? 'animate-spin' : 'group-hover:rotate-12 transition-transform'} />
             </button>
 

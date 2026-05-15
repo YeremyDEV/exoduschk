@@ -81,11 +81,11 @@ const Profile = () => {
             </div>
             
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-gray-500 uppercase">OTP</label>
+              <label className="text-[10px] font-mono text-gray-500 uppercase">Access</label>
               <div className="flex items-center justify-between p-3 bg-dark-lighter border border-dark-border rounded-lg">
                 <div className="space-y-0.5">
-                  <p className="text-xs font-bold uppercase">Required</p>
-                  <p className="text-[10px] text-gray-600 font-mono">Codes are delivered by Telegram bot</p>
+                  <p className="text-xs font-bold uppercase">Password</p>
+                  <p className="text-[10px] text-gray-600 font-mono">Login with username and password</p>
                 </div>
                 <Shield size={16} className="text-hacking-green" />
               </div>
@@ -100,16 +100,12 @@ const Profile = () => {
 
           <div className="space-y-3 text-[10px] font-mono uppercase tracking-widest text-gray-500">
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
-              <span>Connected</span>
-              <span className={(profile as any)?.telegram_verified ? 'text-hacking-green font-black' : 'text-gray-400 font-black'}>
-                {(profile as any)?.telegram_verified ? 'YES' : 'NO'}
-              </span>
+              <span>Telegram ID</span>
+              <span className="text-white font-black">{profile?.telegram_id || 'NONE'}</span>
             </div>
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
-              <span>Last OTP</span>
-              <span className="text-white font-black">
-                {profile?.last_otp_verified_at ? new Date(profile.last_otp_verified_at).toLocaleString() : 'NONE'}
-              </span>
+              <span>Username</span>
+              <span className="text-white font-black">@{profile?.username || 'NONE'}</span>
             </div>
           </div>
         </div>

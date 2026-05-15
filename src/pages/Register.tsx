@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeySquare, Send, Shield, User } from 'lucide-react';
+import { KeySquare, Lock, Send, Shield, User } from 'lucide-react';
 import { supabase, SUPABASE_FUNCTIONS_BASE_URL, SUPABASE_PUBLIC_KEY } from '../utils/supabase';
 import BackgroundEffects from '../components/BackgroundEffects';
 
@@ -9,6 +9,8 @@ const Register = () => {
   const [username, setUsername] = useState('');
   const [telegramId, setTelegramId] = useState('');
   const [keyCode, setKeyCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -50,16 +52,23 @@ const Register = () => {
       const tg = telegramId.trim();
       const un = username.trim();
       const kc = keyCode.trim();
+      const pw = password;
+      const cpw = confirmPassword;
 
-      if (!tg || !un || !kc) {
+      if (!tg || !un || !kc || !pw || !cpw) {
         throw new Error('Missing required fields');
       }
-      const res: any = await callPublicFunction('tg-register', { telegramId: tg, username: un, keyCode: kc });
+      if (pw.length < 8) throw new Error('Password must be at least 8 characters');
+      if (pw !== cpw) throw new Error('Passwords do not match');
+
+      const res: any = await callPublicFunction('tg-register', { telegramId: tg, username: un, keyCode: kc, password: pw });
 
       if (res?.error) {
         const msg = String(res.error?.message || '');
         if (msg.includes('invalid_or_used_license')) throw new Error('Invalid or used license key');
         if (msg.includes('already_registered')) throw new Error('Account already exists for this Telegram ID or Username');
+        if (msg.includes('weak_password')) throw new Error('Password is too weak (min 8 chars).');
+        if (msg.includes('missing_password')) throw new Error('Password is required.');
         if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
         if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
         if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
@@ -145,6 +154,36 @@ const Register = () => {
                   className="input-hacking w-full pl-12 text-sm"
                   value={keyCode}
                   onChange={(e) => setKeyCode(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                <input
+                  required
+                  type="password"
+                  placeholder="Password"
+                  className="input-hacking w-full pl-12 text-sm"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Confirm Password</label>
+              <div className="relative">
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                <input
+                  required
+                  type="password"
+                  placeholder="Confirm Password"
+                  className="input-hacking w-full pl-12 text-sm"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
                 />
               </div>
             </div>

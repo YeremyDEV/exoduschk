@@ -38,11 +38,6 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-
-  const last = profile.last_otp_verified_at ? Date.parse(profile.last_otp_verified_at) : 0;
-  const ageMs = Date.now() - (Number.isFinite(last) ? last : 0);
-  const maxAgeMs = 12 * 60 * 60 * 1000;
-  if (!last || ageMs > maxAgeMs) return <Navigate to="/login" replace />;
   
   return <>{children}</>;
 };

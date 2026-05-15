@@ -8,26 +8,13 @@ const corsHeaders = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "content-type": "application/json" } });
 
-const sha256Hex = async (input: string) => {
-  const enc = new TextEncoder();
-  const digest = await crypto.subtle.digest("SHA-256", enc.encode(input));
-  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
-};
-
-const derivePassword = async (telegramId: string, pepper: string) => {
-  const hex = await sha256Hex(`${telegramId}:${pepper}`);
-  return `Exo_${hex.slice(0, 24)}!`;
-};
-
 export default async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
 
   try {
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const serviceRole = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "") || (Deno.env.get("SERVICE_ROLE_KEY") ?? "");
-    const pepper = Deno.env.get("AUTH_PEPPER") ?? "";
     if (!supabaseUrl || !serviceRole) return json(500, { error: "missing_supabase_service_role" });
-    if (!pepper) return json(500, { error: "missing_auth_pepper" });
 
     const { createClient } = await import("npm:@supabase/supabase-js@2");
     const supabase = createClient(supabaseUrl, serviceRole);
@@ -36,8 +23,11 @@ export default async (req: Request) => {
     const telegramId = String(body?.telegramId ?? "").trim();
     const username = String(body?.username ?? "").trim().replace(/^@/, "");
     const keyCode = String(body?.keyCode ?? "").trim();
+    const password = String(body?.password ?? "");
 
     if (!telegramId || !username || !keyCode) return json(400, { error: "missing_fields" });
+    if (!password) return json(400, { error: "missing_password" });
+    if (password.length < 8) return json(400, { error: "weak_password" });
 
     const { data: exists } = await supabase
       .from("profiles")
@@ -62,7 +52,6 @@ export default async (req: Request) => {
     const credits = subscription_status === "PREMIUM" ? 2000 : subscription_status === "LIFETIME" ? 99999 : 0;
 
     const email = `${telegramId}@exoduschk.com`;
-    const password = await derivePassword(telegramId, pepper);
 
     const { data: created, error: createErr } = await supabase.auth.admin.createUser({
       email,
@@ -81,7 +70,7 @@ export default async (req: Request) => {
       balance: 0,
       subscription_status,
       credits,
-      otp_enabled: true,
+      otp_enabled: false,
       telegram_verified: false,
       role: "USER",
       created_at: new Date().toISOString(),
