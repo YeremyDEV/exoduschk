@@ -23,9 +23,10 @@ const Register = () => {
       return { data: null, error: { message: 'missing_supabase_env' } };
     }
 
+    const baseUrl = SUPABASE_FUNCTIONS_BASE_URL.trim().replace(/^[`'"]+|[`'"]+$/g, '');
     let res: Response;
     try {
-      res = await fetch(`${SUPABASE_FUNCTIONS_BASE_URL}/${name}`, {
+      res = await fetch(`${baseUrl}/${name}`, {
         method: 'POST',
         headers: {
           apikey: SUPABASE_PUBLIC_KEY,

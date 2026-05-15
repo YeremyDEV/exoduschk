@@ -1,9 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 import { localSupabase } from './localDb';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
-const supabasePublishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
+const cleanEnv = (value: unknown) => String(value ?? '').trim().replace(/^[`'"]+|[`'"]+$/g, '');
+
+const supabaseUrl = cleanEnv(import.meta.env.VITE_SUPABASE_URL);
+const supabaseAnonKey = cleanEnv(import.meta.env.VITE_SUPABASE_ANON_KEY);
+const supabasePublishableKey = cleanEnv(import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
 const supabaseKey = supabaseAnonKey || supabasePublishableKey;
 
 const getProjectRef = (url: string) => {
