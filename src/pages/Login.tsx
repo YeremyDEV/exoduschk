@@ -50,11 +50,16 @@ const Login = () => {
       const msg = String(res.error?.message || '');
       if (msg.includes('telegram_not_connected')) throw new Error('Conecta el bot de Telegram primero (envía /start al bot).');
       if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
+      if (msg.includes('otp_insert_failed')) throw new Error('No se pudo crear el OTP (verifica que exista la tabla otp_challenges y sus migraciones).');
+      if (msg.includes('missing_telegram_bot_token')) throw new Error('Falta configurar TELEGRAM_BOT_TOKEN en Supabase (Edge Functions → Secrets).');
+      if (msg.includes('missing_supabase_service_role')) throw new Error('Falta configurar SUPABASE_SERVICE_ROLE_KEY en Supabase (Edge Functions → Secrets).');
+      if (msg.includes('telegram_send_failed')) throw new Error('Telegram no pudo enviar el mensaje. Asegúrate de haber enviado /start al bot.');
+      if (msg.includes('profile_missing')) throw new Error('Perfil no encontrado (revisa la tabla profiles).');
       if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
       if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
       if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
       if (msg.includes('http_404')) throw new Error('La función tg-login-request no está desplegada en Supabase.');
-      throw new Error('No se pudo solicitar el OTP.');
+      throw new Error(`No se pudo solicitar el OTP: ${msg || 'unknown_error'}`);
     }
     setChallengeId(String(res?.data?.challengeId || ''));
     setStep('OTP');
@@ -86,7 +91,11 @@ const Login = () => {
         if (msg.includes('wrong_code')) throw new Error('Código OTP inválido.');
         if (msg.includes('no_active_challenge')) throw new Error('OTP expiró. Solicita uno nuevo.');
         if (msg.includes('invalid_credentials')) throw new Error('Telegram ID o Username inválidos.');
+        if (msg.includes('missing_auth_pepper')) throw new Error('Falta configurar AUTH_PEPPER en Supabase (Edge Functions → Secrets).');
+        if (msg.includes('missing_supabase_service_role')) throw new Error('Falta configurar SUPABASE_SERVICE_ROLE_KEY en Supabase (Edge Functions → Secrets).');
         if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
+        if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
+        if (msg.includes('http_404')) throw new Error('La función tg-login-verify no está desplegada en Supabase.');
         throw new Error('Falló la verificación OTP.');
       }
 
