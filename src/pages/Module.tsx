@@ -989,8 +989,8 @@ const GateRunner = ({
           if (error) throw error;
           const outputLines = data.output.split('\n').filter((l: string) => l.startsWith('['));
           const nextResults = outputLines.map((line: string) => {
-            const isLive = line.includes('LIVE');
-            const isDead = line.includes('DEAD');
+            const isLive = line.startsWith('[LIVE]');
+            const isDead = line.startsWith('[DEAD]');
             return {
               value: line,
               status: (isLive ? 'LIVE' : isDead ? 'DEAD' : 'UNKNOWN') as 'LIVE' | 'DEAD' | 'UNKNOWN'
