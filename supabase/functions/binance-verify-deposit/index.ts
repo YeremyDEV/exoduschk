@@ -252,3 +252,5 @@ denoServe(async (req: Request) => {
 
   return json(200, { ok: true, status: 'CONFIRMED', credited, deposit: depositRow });
 });
+
+export {};

@@ -67,3 +67,5 @@ denoServe(async (req: Request) => {
 
   return json(200, { ok: false, error: "not_supported" });
 });
+
+export {};
