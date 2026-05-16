@@ -388,16 +388,25 @@ const NotificationTicker = () => {
 
   useEffect(() => {
     load();
-    const channel = supabase.channel('public:notifications');
-    const sub =
-      channel && channel.on
-        ? channel
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => load())
-            .subscribe()
-        : null;
+    const channelName = `public:notifications:${Math.random().toString(36).slice(2)}`;
+    const channel: any = (supabase as any).channel?.(channelName);
+    let sub: any = null;
+
+    if (channel && channel.on && channel.subscribe) {
+      try {
+        channel.on('postgres_changes', { event: '*', schema: 'public', table: 'notifications' }, () => load());
+        sub = channel.subscribe();
+      } catch {
+        sub = null;
+      }
+    }
 
     return () => {
-      if (sub?.unsubscribe) sub.unsubscribe();
+      try {
+        if ((supabase as any).removeChannel && channel) (supabase as any).removeChannel(channel);
+        if (sub?.unsubscribe) sub.unsubscribe();
+      } catch {
+      }
     };
   }, []);
 
