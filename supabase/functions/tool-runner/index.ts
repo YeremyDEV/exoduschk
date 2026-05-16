@@ -286,7 +286,11 @@ denoServe(async (req: Request) => {
         results.push(`[UNKNOWN] ${line} - ${res.error}`);
       } else {
         const r = res.result;
-        results.push(`[${r.status === 'SUCCESS' ? 'LIVE' : r.status === 'FAIL' ? 'DEAD' : 'UNKNOWN'}] ${r.card} - ${r.message}`);
+        if (r) {
+          results.push(`[${r.status === 'SUCCESS' ? 'LIVE' : r.status === 'FAIL' ? 'DEAD' : 'UNKNOWN'}] ${r.card} - ${r.message}`);
+        } else {
+          results.push(`[UNKNOWN] ${line} - no result returned`);
+        }
       }
     }
     

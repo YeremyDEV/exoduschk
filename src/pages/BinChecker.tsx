@@ -178,6 +178,8 @@ const BinChecker = () => {
             </label>
             <div className="flex gap-3">
               <input 
+                id="bin-input"
+                name="bin"
                 type="text" 
                 maxLength={19}
                 placeholder="Enter BIN or Full Card Number"
@@ -220,7 +222,10 @@ const BinChecker = () => {
           </button>
         </div>
 
+        <label htmlFor="bulkInput" className="sr-only">Bulk BINs</label>
         <textarea
+          id="bulkInput"
+          name="bulkInput"
           value={bulkInput}
           onChange={(e) => setBulkInput(e.target.value)}
           placeholder="Paste BINs here (one per line). Example:\n486796\n411111\n552433"
@@ -336,14 +341,16 @@ const BinChecker = () => {
       <div className="card-hacking backdrop-blur-md bg-dark-lighter/30 border-hacking-green/20 space-y-4">
         <div className="flex items-center justify-between gap-4">
           <h3 className="text-xs font-mono text-hacking-green flex items-center gap-2">
-            <Database size={14} /> GENERADOR_DE_TARJETAS | [アスタ-CHK]
+            <Database size={14} /> GENERADOR_DE_TARJETAS | [EXODUS-CHK]
           </h3>
         </div>
 
         <form onSubmit={handleGenerate} className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="space-y-2 md:col-span-2">
-            <label className="text-[10px] font-mono uppercase tracking-widest text-gray-500">BIN / Format</label>
+            <label htmlFor="genFormat" className="text-[10px] font-mono uppercase tracking-widest text-gray-500">BIN / Format</label>
             <input
+              id="genFormat"
+              name="genFormat"
               type="text"
               value={genFormat}
               onChange={(e) => setGenFormat(e.target.value)}
@@ -352,9 +359,11 @@ const BinChecker = () => {
             />
           </div>
           <div className="space-y-2">
-            <label className="text-[10px] font-mono uppercase tracking-widest text-gray-500">Amount</label>
+            <label htmlFor="genCount" className="text-[10px] font-mono uppercase tracking-widest text-gray-500">Amount</label>
             <div className="flex gap-2">
               <input
+                id="genCount"
+                name="genCount"
                 type="number"
                 min={1}
                 max={100}

@@ -153,7 +153,7 @@ denoServe(async (req: Request) => {
 
       if (data === "profile") {
         const msg = `
-点 <b>PERFIL DE USUARIO | [アスタ-CHK]</b>
+点 <b>PERFIL DE USUARIO | [EXODUS-CHK]</b>
 ━━━━━━━━━━━━━━━━
 点 <b>ID:</b> <code>${profile.id}</code>
 点 <b>Username:</b> ${profile.username}
@@ -164,7 +164,7 @@ denoServe(async (req: Request) => {
         await sendMessage(chatId, msg);
       } else if (data === "gates") {
         const msg = `
-点 <b>GATES DISPONIBLES | [アスタ-CHK]</b>
+点 <b>GATES DISPONIBLES | [EXODUS-CHK]</b>
 ━━━━━━━━━━━━━━━━
 点 <b>Charge Gates:</b> Braintree, PayFlow, Adyen
 点 <b>Auth Gates:</b> Stripe Auth, Braintree Auth
@@ -175,7 +175,7 @@ denoServe(async (req: Request) => {
         await sendMessage(chatId, msg);
       } else if (data === "tools") {
         const msg = `
-点 <b>HERRAMIENTAS | [アスタ-CHK]</b>
+点 <b>HERRAMIENTAS | [EXODUS-CHK]</b>
 ━━━━━━━━━━━━━━━━
 点 <b>!bin [BIN]</b> - Info de BIN
 点 <b>!gen [BIN]</b> - Generador de Tarjetas
@@ -208,7 +208,7 @@ denoServe(async (req: Request) => {
       const info = await lookupBin(binInput);
       if (info) {
         const msg = `
-点 <b>BIN CHECKER | [アスタ-CHK]</b>
+点 <b>BIN CHECKER | [EXODUS-CHK]</b>
 ━━━━━━━━━━━━━━━━
 点 <b>Bin:</b> <code>${info.bin}</code>
 点 <b>Info:</b> ${info.brand} - ${info.type} - ${info.level}
@@ -254,7 +254,7 @@ denoServe(async (req: Request) => {
       }
 
       const msg = `
-点 <b>GENERADOR DE TARJETAS | [アスタ-CHK]</b>
+点 <b>GENERADOR DE TARJETAS | [EXODUS-CHK]</b>
 ━━━━━━━━━━━━━━━━
 点 <b>Bin --&gt;</b> <code>${binPrefix}</code>
 点 <b>Format:</b> <code>${formatStr}</code>
@@ -270,7 +270,7 @@ ${results}━━━━━━━━━━━━━━━━
       const cc = text.split(" ")[1];
       if (!cc) return json(200, { ok: true });
       const msg = `
-点 <b>VBV CHECKER | [アスタ-CHK]</b>
+点 <b>VBV CHECKER | [EXODUS-CHK]</b>
 ━━━━━━━━━━━━━━━━
 点 <b>CC:</b> <code>${cc}</code>
 点 <b>Status:</b> ✅ VBV NON/PASS
@@ -288,7 +288,7 @@ ${results}━━━━━━━━━━━━━━━━
         const user = rData.results[0];
         
         const msg = `
-点 <b>RAND TOOL | [アスタ-CHK]</b>
+点 <b>RAND TOOL | [EXODUS-CHK]</b>
 ━━━━━━━━━━━━━━━━
 点 <b>Estos son los datos encontrados por la base de datos (randomuserme)</b>
 
@@ -362,7 +362,7 @@ Por favor ve a tu panel, copia tu ID de usuario y usa el comando:
 [ECK] ${profile.username}
 /start
 
-@ExodusCHKBot | [アスタ-CHK]
+@ExodusCHKBot | [EXODUS-CHK]
 ━━━━━━━━━━━━━━━━
 点 <b>USUARIO</b> | ${profile.username} - ${chatId} [${profile.credits || 0}]
 点 <b>ESTATUS</b> | ${profile.subscription_status || 'FREE'}
