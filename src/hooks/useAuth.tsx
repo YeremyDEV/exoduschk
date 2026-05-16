@@ -34,7 +34,6 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
 
     const code = String((error as any)?.code || '');
     const isMissing = code === 'PGRST116';
-    if (!isMissing) return;
 
     const payload: Partial<Profile> & { id: string; username: string; telegram_id: string } = {
       id: u.id,
@@ -47,9 +46,26 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       role: 'USER',
     };
 
-    await supabase.from('profiles').upsert([payload], { onConflict: 'id' });
-    const next = await supabase.from('profiles').select('*').eq('id', u.id).single();
-    if (!next.error && next.data) setProfile(next.data as Profile);
+    if (isMissing) {
+      await supabase.from('profiles').upsert([payload], { onConflict: 'id' });
+      const next = await supabase.from('profiles').select('*').eq('id', u.id).single();
+      if (!next.error && next.data) {
+        setProfile(next.data as Profile);
+        return;
+      }
+    }
+
+    setProfile({
+      id: u.id,
+      username,
+      telegram_id: username,
+      balance: 0,
+      subscription_status: 'FREE',
+      credits: 0,
+      otp_enabled: false,
+      role: 'USER',
+      created_at: new Date().toISOString(),
+    } as Profile);
   };
 
   useEffect(() => {
