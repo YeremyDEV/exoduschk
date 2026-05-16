@@ -238,9 +238,9 @@ const BinChecker = () => {
               <span>Progress</span>
               <span className="text-hacking-green">{bulkProgress.done}/{bulkProgress.total}</span>
             </div>
-            <div className="h-2 bg-white/5 border border-dark-border rounded-full overflow-hidden">
+            <div className="h-2 bg-white/5 border border-dark-border rounded-full overflow-hidden relative">
               <div
-                className="h-full bg-hacking-green"
+                className="absolute top-0 left-0 h-full bg-hacking-green transition-all duration-300"
                 style={{ width: `${bulkProgress.total ? Math.round((bulkProgress.done / bulkProgress.total) * 100) : 0}%` }}
               />
             </div>
@@ -392,6 +392,8 @@ const BinChecker = () => {
               </div>
             )}
             <textarea
+              id="genResults"
+              title="Generated Cards"
               readOnly
               value={genResults.join('\n')}
               className="w-full bg-transparent text-gray-300 font-mono text-xs outline-none resize-none min-h-48"

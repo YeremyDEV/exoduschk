@@ -1136,8 +1136,8 @@ const GateRunner = ({
               ) : (
                 results.slice(0, 12).map((r, i) => (
                   <div key={i} className="flex items-center justify-between gap-3 text-[10px] font-mono">
-                    <div className="text-gray-400 truncate">{r.value}</div>
-                    <div className={r.status === 'LIVE' ? 'text-hacking-green font-black uppercase tracking-widest' : r.status === 'DEAD' ? 'text-red-400 font-black uppercase tracking-widest' : 'text-gray-300 font-black uppercase tracking-widest'}>
+                    <div className="text-gray-400 truncate flex-1">{r.value}</div>
+                    <div className={r.status === 'LIVE' ? 'text-hacking-green font-black uppercase tracking-widest' : r.status === 'DEAD' ? 'text-red-400 font-black uppercase tracking-widest' : 'text-yellow-500 font-black uppercase tracking-widest'}>
                       {r.status}
                     </div>
                   </div>

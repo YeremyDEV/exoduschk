@@ -153,36 +153,102 @@ denoServe(async (req: Request) => {
 
       if (data === "profile") {
         const msg = `
-点 <b>PERFIL DE USUARIO | [EXODUS-CHK]</b>
-━━━━━━━━━━━━━━━━
-点 <b>ID:</b> <code>${profile.id}</code>
-点 <b>Username:</b> ${profile.username}
-点 <b>Balance:</b> $${profile.balance} USDT
-点 <b>Credits:</b> ${profile.credits}
-点 <b>Role:</b> ${profile.role}
+🦎 <b>EXODUS CHK | PERFIL</b> 🛠️
+
+<i>Informacion detallada de tu cuenta:</i>
+
+• <b>ID:</b> <code>${profile.id}</code>
++ <b>Usuario:</b> ${profile.username}
+- <b>Balance:</b> $${profile.balance} USDT
+- <b>Créditos:</b> ${profile.credits}
+- <b>Rol:</b> ${profile.role}
 ━━━━━━━━━━━━━━━━`;
-        await sendMessage(chatId, msg);
+        const replyMarkup = {
+          inline_keyboard: [[{ text: "Volver ⬅️", callback_data: "start_menu" }]]
+        };
+        await sendMessage(chatId, msg, "HTML", replyMarkup);
       } else if (data === "gates") {
         const msg = `
-点 <b>GATES DISPONIBLES | [EXODUS-CHK]</b>
+🦎 <b>EXODUS CHK | GATES</b> ⚡️
+
+<i>Total gates: 15 - En mantenimiento: 3</i>
+<i>Gates disponibles para planes VIP/Premium:</i>
+
+• <b>Stripe CCN</b> - <i>AUTH / 0.00 USD</i>
++ Comando: <code>/str ccn</code>
+- Estado: ✅ ON
+
+• <b>Stripe Auth</b> - <i>AUTH / 0.00 USD</i>
++ Comando: <code>/str auth</code>
+- Estado: ✅ ON
+
+• <b>Amazon CA</b> - <i>AUTH / 1.00 USD</i>
++ Comando: <code>/amz ca</code>
+- Estado: ✅ ON
+
+• <b>Braintree</b> - <i>CHARGE / 5.00 USD</i>
++ Comando: <code>/br</code>
+- Estado: ✅ ON
+
 ━━━━━━━━━━━━━━━━
-点 <b>Charge Gates:</b> Braintree, PayFlow, Adyen
-点 <b>Auth Gates:</b> Stripe Auth, Braintree Auth
-点 <b>CCN Gates:</b> Stripe CCN
-点 <b>Especiales:</b> Amazon, Cybersource
-━━━━━━━━━━━━━━━━
-<i>Usa el panel web para interactuar con las gates.</i>`;
-        await sendMessage(chatId, msg);
+<i>Página 1 de 3</i>`;
+        const replyMarkup = {
+          inline_keyboard: [
+            [{ text: "🔸 Gates Premium/Vip", callback_data: "gates_premium" }, { text: "💎 Gates Creditos", callback_data: "gates_credits" }],
+            [{ text: "Volver ⬅️", callback_data: "start_menu" }]
+          ]
+        };
+        await sendMessage(chatId, msg, "HTML", replyMarkup);
       } else if (data === "tools") {
         const msg = `
-点 <b>HERRAMIENTAS | [EXODUS-CHK]</b>
-━━━━━━━━━━━━━━━━
-点 <b>!bin [BIN]</b> - Info de BIN
-点 <b>!gen [BIN]</b> - Generador de Tarjetas
-点 <b>!vbv [CC]</b> - Verificador VBV
-点 <b>!rand [ISO]</b> - Generador de Info Aleatoria
+🦎 <b>EXODUS CHK | COMANDOS</b> 🛠️
+
+<i>Lista de comandos disponibles en el bot:</i>
+
+• <code>/start</code> - Inicia el bot y muestra el menú principal.
+• <code>/profile</code> - Muestra tu perfil de usuario, plan y créditos.
+• <code>/claim</code> - Canjea una key.
+• <code>/save</code> - Guarda una cookie en tu cuenta.
+• <code>/mycookies</code> - Muestra tus últimas cookies generadas.
+• <code>/creditos</code> - Muestra tus créditos disponibles.
+• <code>!gen</code> - Genera una lista de tarjetas.
+• <code>!bin</code> - Consulta informacion de un BIN.
+• <code>!rand</code> - Genera datos personales aleatorios.
 ━━━━━━━━━━━━━━━━`;
-        await sendMessage(chatId, msg);
+        const replyMarkup = {
+          inline_keyboard: [[{ text: "Volver ⬅️", callback_data: "start_menu" }]]
+        };
+        await sendMessage(chatId, msg, "HTML", replyMarkup);
+      } else if (data === "start_menu") {
+        const msg = `
+🦎 <b>EXODUS CHK | Alpha version</b>
+
+• Tu informacion:
++ Usuario: <i>${profile.username} - ${chatId}</i>
+- Plan: <i>${profile.subscription_status?.toLowerCase() || 'free'}</i> -
+- Creditos: <i>${profile.credits || 0}</i>`;
+
+        const replyMarkup = {
+          inline_keyboard: [
+            [{ text: "⚡️ Gates", callback_data: "gates" }, { text: "🛠️ Comandos", callback_data: "tools" }],
+            [{ text: "👥 Grupo ↗", url: "https://t.me/exoduschk" }, { text: "✅ Referencias ↗", url: "https://t.me/exoduschk" }],
+            [{ text: "💰 Precios", callback_data: "prices" }]
+          ]
+        };
+
+        const payload: any = {
+          chat_id: chatId,
+          photo: "https://i.ibb.co/LXt7vh2k/image-2026-05-11-17-42-48.jpg",
+          caption: msg,
+          parse_mode: "HTML",
+          reply_markup: replyMarkup
+        };
+
+        await fetch(`${TELEGRAM_API_URL}/sendPhoto`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
       }
 
       // Answer callback query to remove loading state
@@ -359,24 +425,34 @@ Por favor ve a tu panel, copia tu ID de usuario y usa el comando:
         await sendMessage(chatId, msg);
       } else {
         const msg = `
-[ECK] ${profile.username}
-/start
+🦎 <b>EXODUS CHK | Alpha version</b>
 
-@ExodusCHKBot | [EXODUS-CHK]
-━━━━━━━━━━━━━━━━
-点 <b>USUARIO</b> | ${profile.username} - ${chatId} [${profile.credits || 0}]
-点 <b>ESTATUS</b> | ${profile.subscription_status || 'FREE'}
-点 <b>KEY</b> | ${profile.subscription_status === 'FREE' ? 'No Key Actived' : 'Active'}
-━━━━━━━━━━━━━━━━`;
+• Tu informacion:
++ Usuario: <i>${profile.username} - ${chatId}</i>
+- Plan: <i>${profile.subscription_status?.toLowerCase() || 'free'}</i> -
+- Creditos: <i>${profile.credits || 0}</i>`;
 
         const replyMarkup = {
           inline_keyboard: [
-            [{ text: "PERFIL 点", callback_data: "profile" }, { text: "GATES 点", callback_data: "gates" }],
-            [{ text: "HERRAMIENTAS 点", callback_data: "tools" }]
+            [{ text: "⚡️ Gates", callback_data: "gates" }, { text: "🛠️ Comandos", callback_data: "tools" }],
+            [{ text: "👥 Grupo ↗", url: "https://t.me/exoduschk" }, { text: "✅ Referencias ↗", url: "https://t.me/exoduschk" }],
+            [{ text: "💰 Precios", callback_data: "prices" }]
           ]
         };
 
-        await sendMessage(chatId, msg, "HTML", replyMarkup);
+        const payload: any = {
+          chat_id: chatId,
+          photo: "https://i.ibb.co/LXt7vh2k/image-2026-05-11-17-42-48.jpg",
+          caption: msg,
+          parse_mode: "HTML",
+          reply_markup: replyMarkup
+        };
+
+        await fetch(`${TELEGRAM_API_URL}/sendPhoto`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
       }
     }
 
