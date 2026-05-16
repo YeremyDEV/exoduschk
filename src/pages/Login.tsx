@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Lock, Send, Shield, User } from 'lucide-react';
-import { supabase, SUPABASE_FUNCTIONS_BASE_URL, SUPABASE_PUBLIC_KEY } from '../utils/supabase';
+import { supabase } from '../utils/supabase';
 import BackgroundEffects from '../components/BackgroundEffects';
 
 const Login = () => {
@@ -14,33 +14,7 @@ const Login = () => {
   const location = useLocation();
   const registered = Boolean((location.state as any)?.registered);
 
-  const callPublicFunction = async (name: string, body: any) => {
-    const isLocalMock = Boolean((supabase as any).__internal);
-    if (isLocalMock) return (supabase as any).functions.invoke(name, { body });
-
-    if (!SUPABASE_FUNCTIONS_BASE_URL || !SUPABASE_PUBLIC_KEY) {
-      return { data: null, error: { message: 'missing_supabase_env' } };
-    }
-
-    const baseUrl = SUPABASE_FUNCTIONS_BASE_URL.trim().replace(/^[`'"]+|[`'"]+$/g, '');
-    let res: Response;
-    try {
-      res = await fetch(`${baseUrl}/${name}`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_PUBLIC_KEY,
-          Authorization: `Bearer ${SUPABASE_PUBLIC_KEY}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      });
-    } catch {
-      return { data: null, error: { message: 'network_error' } };
-    }
-    const data = await res.json().catch(() => null);
-    if (!res.ok) return { data: null, error: { message: String(data?.error || `http_${res.status}`) } };
-    return { data, error: null };
-  };
+  const normalizeUsername = (value: string) => value.trim().replace(/^@/, '').toLowerCase();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,32 +22,12 @@ const Login = () => {
     setError(null);
 
     try {
-      const un = username.trim().replace(/^@/, '');
+      const un = normalizeUsername(username);
       const pw = password;
       if (!un || !pw) throw new Error('Missing credentials');
-
-      const res: any = await callPublicFunction('tg-login-verify', { username: un, password: pw });
-      if (res?.error) {
-        const msg = String(res.error?.message || '');
-        if (msg.includes('invalid_credentials')) throw new Error('Username o contraseña inválidos.');
-        if (msg.includes('auth_token_failed')) throw new Error('Login falló (password incorrecta o usuario inválido).');
-        if (msg.includes('auth_token_missing')) throw new Error('Sesión inválida.');
-        if (msg.includes('missing_supabase_service_role')) throw new Error('Falta configurar SUPABASE_SERVICE_ROLE_KEY en Supabase (Edge Functions → Secrets).');
-        if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
-        if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
-        if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
-        if (msg.includes('http_404')) throw new Error('La función de login no está desplegada en Supabase.');
-        throw new Error(`No se pudo iniciar sesión: ${msg || 'unknown_error'}`);
-      }
-
-      const session = res?.data?.session;
-      const access_token = String(session?.access_token || '');
-      const refresh_token = String(session?.refresh_token || '');
-      if (!access_token || !refresh_token) throw new Error('Sesión inválida.');
-
-      const { error: setErr } = await supabase.auth.setSession({ access_token, refresh_token });
-      if (setErr) throw setErr;
-
+      const email = `${un}@exoduschk.com`;
+      const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password: pw });
+      if (signInErr) throw signInErr;
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Invalid login credentials');
@@ -107,7 +61,7 @@ const Login = () => {
           <form onSubmit={handleLogin} className="space-y-6">
             {registered && (
               <div className="p-3 bg-hacking-green/10 border border-hacking-green/30 rounded-lg text-hacking-green text-[10px] font-mono uppercase">
-                ACCOUNT_CREATED: Inicia sesión con tu username y contraseña.
+                ACCOUNT_CREATED: Inicia sesión. Si tu proyecto tiene confirmación de email activada en Supabase, desactívala para este flujo.
               </div>
             )}
             {error && (

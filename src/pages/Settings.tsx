@@ -37,8 +37,8 @@ const Settings = () => {
               <div className="text-white font-black mt-1">{profile?.subscription_status || 'FREE'}</div>
             </div>
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30">
-              <div className="text-gray-500">Telegram</div>
-              <div className="text-white font-black mt-1">{profile?.telegram_id || 'Not Linked'}</div>
+              <div className="text-gray-500">Status</div>
+              <div className="text-white font-black mt-1">ACTIVE</div>
             </div>
           </div>
         </div>
@@ -51,12 +51,8 @@ const Settings = () => {
 
           <div className="space-y-3 text-[10px] font-mono uppercase tracking-widest text-gray-500">
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
-              <span>OTP</span>
-              <span className="text-hacking-green font-black">REQUIRED</span>
-            </div>
-            <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
-              <span>Last OTP</span>
-              <span className="text-white font-black">{profile?.last_otp_verified_at ? 'OK' : 'NONE'}</span>
+              <span>Auth</span>
+              <span className="text-hacking-green font-black">PASSWORD</span>
             </div>
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
               <span>Session</span>

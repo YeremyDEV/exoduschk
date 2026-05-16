@@ -1,7 +1,6 @@
 import { useAuth } from '../hooks/useAuth';
 import { 
   User, 
-  Smartphone, 
   Mail, 
   Clock, 
   CheckCircle2, 
@@ -43,7 +42,7 @@ const Profile = () => {
             </span>
           </h2>
           <p className="text-gray-500 font-mono text-sm flex items-center gap-2">
-            <Mail size={14} /> {profile?.telegram_id}
+            <Mail size={14} /> {profile?.id}
           </p>
           <div className="flex items-center gap-4 mt-2">
             <div className="flex items-center gap-1 text-[10px] font-mono text-gray-500">
@@ -73,10 +72,10 @@ const Profile = () => {
           
           <div className="space-y-4">
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-gray-500 uppercase">Telegram_Link</label>
+              <label className="text-[10px] font-mono text-gray-500 uppercase">Username</label>
               <div className="p-3 bg-dark-lighter border border-dark-border rounded-lg text-sm font-mono flex items-center justify-between">
-                <span>@{profile?.telegram_id || 'Not Linked'}</span>
-                <Smartphone size={14} className="text-gray-600" />
+                <span>@{profile?.username || 'UNKNOWN'}</span>
+                <User size={14} className="text-gray-600" />
               </div>
             </div>
             
@@ -95,17 +94,17 @@ const Profile = () => {
 
         <div className="card-hacking space-y-6">
           <h3 className="font-bold text-sm flex items-center gap-2 uppercase tracking-widest border-b border-dark-border pb-4">
-            <Shield size={18} className="text-hacking-green" /> Telegram_Status
+            <Shield size={18} className="text-hacking-green" /> Account_Status
           </h3>
 
           <div className="space-y-3 text-[10px] font-mono uppercase tracking-widest text-gray-500">
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
-              <span>Telegram ID</span>
-              <span className="text-white font-black">{profile?.telegram_id || 'NONE'}</span>
+              <span>Auth</span>
+              <span className="text-hacking-green font-black">PASSWORD</span>
             </div>
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
-              <span>Username</span>
-              <span className="text-white font-black">@{profile?.username || 'NONE'}</span>
+              <span>Role</span>
+              <span className="text-white font-black">{profile?.role || 'USER'}</span>
             </div>
           </div>
         </div>

@@ -1,48 +1,19 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
-import { KeySquare, Lock, Send, Shield, User } from 'lucide-react';
-import { supabase, SUPABASE_FUNCTIONS_BASE_URL, SUPABASE_PUBLIC_KEY } from '../utils/supabase';
+import { Lock, Send, Shield, User } from 'lucide-react';
+import { supabase } from '../utils/supabase';
 import BackgroundEffects from '../components/BackgroundEffects';
 
 const Register = () => {
   const [username, setUsername] = useState('');
-  const [telegramId, setTelegramId] = useState('');
-  const [keyCode, setKeyCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const callPublicFunction = async (name: string, body: any) => {
-    const isLocalMock = Boolean((supabase as any).__internal);
-    if (isLocalMock) return (supabase as any).functions.invoke(name, { body });
-
-    if (!SUPABASE_FUNCTIONS_BASE_URL || !SUPABASE_PUBLIC_KEY) {
-      return { data: null, error: { message: 'missing_supabase_env' } };
-    }
-
-    const baseUrl = SUPABASE_FUNCTIONS_BASE_URL.trim().replace(/^[`'"]+|[`'"]+$/g, '');
-    let res: Response;
-    try {
-      res = await fetch(`${baseUrl}/${name}`, {
-        method: 'POST',
-        headers: {
-          apikey: SUPABASE_PUBLIC_KEY,
-          Authorization: `Bearer ${SUPABASE_PUBLIC_KEY}`,
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      });
-    } catch {
-      return { data: null, error: { message: 'network_error' } };
-    }
-
-    const data = await res.json().catch(() => null);
-    if (!res.ok) return { data: null, error: { message: String(data?.error || `http_${res.status}`) } };
-    return { data, error: null };
-  };
+  const normalizeUsername = (value: string) => value.trim().replace(/^@/, '').toLowerCase();
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -50,34 +21,45 @@ const Register = () => {
     setError(null);
 
     try {
-      const tg = telegramId.trim();
-      const un = username.trim();
-      const kc = keyCode.trim();
+      const un = normalizeUsername(username);
       const pw = password;
       const cpw = confirmPassword;
 
-      if (!tg || !un || !kc || !pw || !cpw) {
+      if (!un || !pw || !cpw) {
         throw new Error('Missing required fields');
+      }
+      if (!/^[a-z0-9._-]{3,20}$/.test(un)) {
+        throw new Error('Username inválido (3-20, solo letras/números/._-)');
       }
       if (pw.length < 8) throw new Error('Password must be at least 8 characters');
       if (pw !== cpw) throw new Error('Passwords do not match');
 
-      const res: any = await callPublicFunction('tg-register', { telegramId: tg, username: un, keyCode: kc, password: pw });
+      const email = `${un}@exoduschk.com`;
+      const { data, error: signUpErr } = await supabase.auth.signUp({ email, password: pw });
+      if (signUpErr) throw signUpErr;
 
-      if (res?.error) {
-        const msg = String(res.error?.message || '');
-        if (msg.includes('invalid_or_used_license')) throw new Error('Invalid or used license key');
-        if (msg.includes('already_registered')) throw new Error('Account already exists for this Telegram ID or Username');
-        if (msg.includes('weak_password')) throw new Error('Password is too weak (min 8 chars).');
-        if (msg.includes('missing_password')) throw new Error('Password is required.');
-        if (msg.includes('missing_supabase_env')) throw new Error('Supabase env is missing on the frontend.');
-        if (msg.includes('network_error')) throw new Error('No se pudo conectar con Supabase Functions (revisa deploy/secrets).');
-        if (msg.includes('http_401')) throw new Error('Supabase ANON key inválida o no aplicada en Cloudflare (revisa VITE_SUPABASE_ANON_KEY en Production y redeploy).');
-        if (msg.includes('http_404')) throw new Error('La función tg-register no está desplegada en Supabase.');
-        throw new Error('Registration failed');
+      const userId = data.user?.id || '';
+      if (!userId) throw new Error('Registro incompleto.');
+
+      if (data.session) {
+        await supabase
+          .from('profiles')
+          .insert([
+            {
+              id: userId,
+              username: un,
+              telegram_id: un,
+              balance: 0,
+              subscription_status: 'FREE',
+              credits: 0,
+              otp_enabled: false,
+              role: 'USER',
+            },
+          ]);
+        navigate('/dashboard');
+      } else {
+        navigate('/login', { state: { registered: true } });
       }
-
-      navigate('/login', { state: { registered: true } });
     } catch (err: any) {
       setError(err.message || 'An error occurred during registration');
     } finally {
@@ -115,21 +97,6 @@ const Register = () => {
             )}
 
             <div className="space-y-1">
-              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Telegram ID</label>
-              <div className="relative">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
-                <input 
-                  required
-                  type="text" 
-                  placeholder="Telegram ID"
-                  className="input-hacking w-full pl-12 text-sm"
-                  value={telegramId}
-                  onChange={(e) => setTelegramId(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
               <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Username</label>
               <div className="relative">
                 <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
@@ -140,21 +107,6 @@ const Register = () => {
                   className="input-hacking w-full pl-12 text-sm"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Key Code</label>
-              <div className="relative">
-                <KeySquare className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
-                <input
-                  required
-                  type="text"
-                  placeholder="Key Code"
-                  className="input-hacking w-full pl-12 text-sm"
-                  value={keyCode}
-                  onChange={(e) => setKeyCode(e.target.value)}
                 />
               </div>
             </div>
