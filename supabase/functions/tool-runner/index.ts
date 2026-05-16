@@ -251,6 +251,11 @@ const processStripeCard = async (cardInput: string) => {
       return { ok: true, result: { card: cardInput, status: 'SUCCESS', message: message || 'Approved ✓ - $1 charged successfully' } };
     }
 
+    // Default to FAIL if we got an explicit decline error but it wasn't caught above
+    if (message && (message.toLowerCase().includes('decline') || message.toLowerCase().includes('fund'))) {
+      return { ok: true, result: { card: cardInput, status: 'FAIL', message: message } };
+    }
+
     return { ok: true, result: { card: cardInput, status: 'UNKNOWN', message: message || 'Unknown Response' } };
 
   } catch (e: any) {

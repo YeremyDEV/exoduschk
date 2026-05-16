@@ -292,7 +292,7 @@ denoServe(async (req: Request) => {
     }
 
     if (matchedGateCmd && matchedModule) {
-      const card = text.substring(matchedGateCmd.length + 1).trim();
+      const cardInput = text.substring(matchedGateCmd.length + 1).trim();
       const profile = await getProfileByTelegramId(String(chatId));
       if (!profile) {
         await sendMessage(chatId, "⚠️ No estás vinculado. Usa !link <TU_ID>");
@@ -304,7 +304,13 @@ denoServe(async (req: Request) => {
         return json(200, { ok: true });
       }
 
-      await sendMessage(chatId, "⏳ <b>Procesando tarjeta...</b>");
+      const cards = cardInput.split('\n').map(l => l.trim()).filter(Boolean);
+      if (cards.length === 0) {
+        await sendMessage(chatId, "❌ Formato inválido. Ingresa una tarjeta.");
+        return json(200, { ok: true });
+      }
+
+      await sendMessage(chatId, `⏳ <b>Procesando ${cards.length} tarjeta(s)...</b>`);
 
       const supabaseUrl = getEnv("SUPABASE_URL");
       const anonKey = getEnv("SUPABASE_ANON_KEY");
@@ -318,40 +324,44 @@ denoServe(async (req: Request) => {
         body: JSON.stringify({
           action: "gate-run",
           module: matchedModule,
-          inputA: card
+          inputA: cards.join('\n')
         })
       });
 
       if (res.ok) {
         const data = await res.json();
-        const output = data.output || "No response";
+        const outputs = (data.output || "").split('\n').filter(Boolean);
         
-        let statusText = "UNKNOWN";
-        let messageText = output;
-        
-        const match = output.match(/\[(.*?)\] (.*?) - (.*)/);
-        if (match) {
-          statusText = match[1];
-          messageText = match[3];
-        }
+        for (let i = 0; i < outputs.length; i++) {
+          const output = outputs[i];
+          const currentCard = cards[i] || "UNKNOWN";
+          let statusText = "UNKNOWN";
+          let messageText = output;
+          
+          const match = output.match(/\[(.*?)\] (.*?) - (.*)/);
+          if (match) {
+            statusText = match[1];
+            messageText = match[3];
+          }
 
-        let statusEmoji = "⚠️";
-        if (statusText === "LIVE") statusEmoji = "✅";
-        if (statusText === "DEAD") statusEmoji = "❌";
+          let statusEmoji = "⚠️";
+          if (statusText === "LIVE") statusEmoji = "✅";
+          if (statusText === "DEAD") statusEmoji = "❌";
 
-        const msg = `
+          const msg = `
 🦎 <b>EXODUS CHK | GATE CHECKER</b> ⚡️
 ━━━━━━━━━━━━━━━━
 • <b>Gate:</b> <code>${matchedModule.toUpperCase()}</code>
-• <b>Card:</b> <code>${card}</code>
+• <b>Card:</b> <code>${currentCard}</code>
 • <b>Status:</b> ${statusEmoji} <code>${statusText}</code>
 • <b>Response:</b> ${messageText}
 ━━━━━━━━━━━━━━━━
 • <b>Checked by:</b> ${profile.username}
 `;
-        await sendMessage(chatId, msg);
+          await sendMessage(chatId, msg);
+        }
 
-        // Deduct 1 credit if not on an unlimited plan
+        // Deduct credits based on number of cards processed
         if (!['LIFETIME', 'AVANZADO', 'INTERMEDIO', 'PREMIUM'].includes(profile.subscription_status?.toUpperCase())) {
            const supabaseKey = getEnv("SUPABASE_SERVICE_ROLE_KEY") || anonKey;
            await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${profile.id}`, {
@@ -361,7 +371,7 @@ denoServe(async (req: Request) => {
                "Authorization": `Bearer ${supabaseKey}`,
                "Content-Type": "application/json"
              },
-             body: JSON.stringify({ credits: Math.max(0, profile.credits - 1) })
+             body: JSON.stringify({ credits: Math.max(0, profile.credits - cards.length) })
            });
         }
       } else {
