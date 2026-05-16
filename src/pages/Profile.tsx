@@ -99,12 +99,54 @@ const Profile = () => {
 
           <div className="space-y-3 text-[10px] font-mono uppercase tracking-widest text-gray-500">
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
-              <span>Auth</span>
-              <span className="text-hacking-green font-black">PASSWORD</span>
+              <span>Account ID</span>
+              <span className="text-white font-black truncate max-w-[150px]">{profile?.id || '—'}</span>
+            </div>
+            <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
+              <span>Subscription</span>
+              <span className="text-hacking-green font-black">{profile?.subscription_status || 'FREE'}</span>
+            </div>
+            <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
+              <span>Credits</span>
+              <span className="text-white font-black">{profile?.credits || 0}</span>
             </div>
             <div className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 flex items-center justify-between gap-3">
               <span>Role</span>
               <span className="text-white font-black">{profile?.role || 'USER'}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="card-hacking space-y-6 md:col-span-2">
+          <h3 className="font-bold text-sm flex items-center gap-2 uppercase tracking-widest border-b border-dark-border pb-4">
+            <User size={18} className="text-hacking-green" /> Telegram_Integration
+          </h3>
+          
+          <div className="space-y-4">
+            <div className="p-4 bg-hacking-green/5 border border-hacking-green/20 rounded-xl space-y-3">
+              <p className="text-[10px] font-mono text-gray-400 uppercase leading-relaxed">
+                Vincule su cuenta de panel al bot de Telegram para acceder a herramientas, checkeos y estado de Gates directamente desde su dispositivo móvil.
+              </p>
+              
+              <div className="flex items-center gap-4">
+                <div className="flex-1">
+                  <label className="text-[10px] font-mono text-hacking-green uppercase">Comando de Vinculación</label>
+                  <div className="mt-1 flex items-center justify-between p-3 bg-dark border border-dark-border rounded-lg text-sm font-mono text-white">
+                    <span className="select-all">!link {profile?.id}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn-primary px-6 h-12 flex items-center justify-center text-xs uppercase tracking-widest mt-5"
+                  onClick={() => navigator.clipboard.writeText(`!link ${profile?.id}`)}
+                >
+                  Copiar Comando
+                </button>
+              </div>
+
+              <div className="text-[10px] font-mono text-gray-500 uppercase mt-4">
+                Bot Oficial: <a href="https://t.me/ExodusCHKBot" target="_blank" rel="noopener noreferrer" className="text-hacking-green hover:underline">@ExodusCHKBot</a>
+              </div>
             </div>
           </div>
         </div>
