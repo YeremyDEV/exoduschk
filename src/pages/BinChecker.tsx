@@ -17,6 +17,13 @@ const BinChecker = () => {
   const [genCount, setGenCount] = useState(10);
   const [genResults, setGenResults] = useState<string[]>([]);
   const [genInfo, setGenInfo] = useState<any>(null);
+  const progressRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (progressRef.current) {
+      progressRef.current.style.width = `${bulkProgress.total ? Math.round((bulkProgress.done / bulkProgress.total) * 100) : 0}%`;
+    }
+  }, [bulkProgress]);
 
   const bulkBins = useMemo(() => {
     const raw = bulkInput
@@ -240,8 +247,8 @@ const BinChecker = () => {
             </div>
             <div className="h-2 bg-white/5 border border-dark-border rounded-full overflow-hidden relative">
               <div
+                ref={progressRef}
                 className="absolute top-0 left-0 h-full bg-hacking-green transition-all duration-300"
-                style={{ width: `${bulkProgress.total ? Math.round((bulkProgress.done / bulkProgress.total) * 100) : 0}%` }}
               />
             </div>
           </div>
