@@ -893,9 +893,9 @@ const Layout = () => {
               </div>
               <button 
                 type="button"
-                onClick={() => navigate('/top-up')}
+                onClick={() => navigate('/wallet?deposit=1')}
                 className="p-1.5 bg-hacking-green text-black rounded-r-full hover:bg-white transition-colors group"
-                title="Recharge Credits"
+                title="Deposit"
               >
                 <Plus size={14} className="group-hover:rotate-90 transition-transform" />
               </button>
@@ -974,7 +974,6 @@ const Layout = () => {
 
         <main className="flex-1 overflow-y-auto bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] bg-fixed relative">
           <div className="p-6 relative z-10">
-            <NotificationTicker />
             <Outlet />
           </div>
         </main>

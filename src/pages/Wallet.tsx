@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Wallet, ArrowDownLeft, History, Zap, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../utils/supabase';
+import { useLocation } from 'react-router-dom';
 
 const WalletPage = () => {
   const { user, profile, refreshProfile } = useAuth();
+  const location = useLocation();
   const [rows, setRows] = useState<any[]>([]);
   const [loadingRows, setLoadingRows] = useState(false);
   const [rowsError, setRowsError] = useState<string | null>(null);
@@ -49,6 +51,17 @@ const WalletPage = () => {
     if (user?.id) fetchDeposits(user.id);
   }, [user?.id]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const shouldOpen = params.get('deposit') === '1';
+    const amt = params.get('amount');
+    if (shouldOpen) {
+      setDepositMsg(null);
+      setDepositOpen(true);
+      if (amt && Number.isFinite(Number(amt)) && Number(amt) > 0) setDepositAmount(String(Number(amt)));
+    }
+  }, [location.search]);
+
   const transactions = useMemo(() => {
     return rows.map((r) => ({
       id: String(r.external_id || r.id),
@@ -70,7 +83,7 @@ const WalletPage = () => {
       return;
     }
     if (!external) {
-      setDepositMsg('Missing order id / txid');
+      setDepositMsg('Missing Binance Pay Order ID');
       return;
     }
 

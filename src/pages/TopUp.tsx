@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
   Zap, 
@@ -9,6 +10,7 @@ import {
   History
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
+import { useNavigate } from 'react-router-dom';
 
 const PricingCard = ({ title, price, credits, requests, features, popular }: any) => (
   <motion.div 
@@ -58,6 +60,10 @@ const PricingCard = ({ title, price, credits, requests, features, popular }: any
 
 const TopUp = () => {
   const { profile } = useAuth();
+  const navigate = useNavigate();
+  const [customAmount, setCustomAmount] = useState('5');
+  const fee = 0;
+  const total = Math.max(0, Number(customAmount || 0) + fee);
 
   const plans = [
     {
@@ -129,6 +135,8 @@ const TopUp = () => {
                   type="number" 
                   placeholder="Min. 5.00"
                   className="input-hacking w-full pl-10 font-mono text-sm"
+                  value={customAmount}
+                  onChange={(e) => setCustomAmount(e.target.value)}
                 />
               </div>
             </div>
@@ -136,15 +144,25 @@ const TopUp = () => {
             <div className="p-3 bg-hacking-green/5 border border-hacking-green/10 rounded-lg space-y-1">
               <div className="flex justify-between text-[10px] font-mono uppercase">
                 <span className="text-gray-500">Network_Fee</span>
-                <span className="text-white">0.00 USDT</span>
+                <span className="text-white">{fee.toFixed(2)} USDT</span>
               </div>
               <div className="flex justify-between text-xs font-bold uppercase">
                 <span className="text-gray-500">Total_To_Pay</span>
-                <span className="text-hacking-green">5.00 USDT</span>
+                <span className="text-hacking-green">{total.toFixed(2)} USDT</span>
               </div>
             </div>
 
-            <button className="btn-primary w-full py-3 flex items-center justify-center gap-2 text-xs uppercase tracking-widest">
+            <button
+              type="button"
+              className="btn-primary w-full py-3 flex items-center justify-center gap-2 text-xs uppercase tracking-widest"
+              onClick={() => {
+                const amt = Number(customAmount);
+                if (!Number.isFinite(amt) || amt < 5) return;
+                navigate(`/wallet?deposit=1&amount=${encodeURIComponent(String(amt))}`);
+              }}
+              disabled={!Number.isFinite(Number(customAmount)) || Number(customAmount) < 5}
+              title="Open deposit widget"
+            >
               Initialize_Transfer <History size={16} />
             </button>
           </div>

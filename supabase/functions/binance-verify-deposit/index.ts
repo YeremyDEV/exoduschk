@@ -1,5 +1,3 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.105.4';
-
 const corsHeaders = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'authorization, x-client-info, apikey, content-type',
@@ -30,6 +28,48 @@ const parseUsdtMicros = (value: unknown) => {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return null;
   return Math.round(n * 1_000_000);
+};
+
+const getEnv = (key: string) => String((globalThis as any)?.Deno?.env?.get?.(key) ?? '').trim();
+
+const postgrest = async (args: {
+  supabaseUrl: string;
+  serviceKey: string;
+  method: 'GET' | 'POST';
+  path: string;
+  query?: Record<string, string>;
+  body?: unknown;
+  prefer?: string;
+}) => {
+  const url = new URL(`${args.supabaseUrl}${args.path}`);
+  if (args.query) Object.entries(args.query).forEach(([k, v]) => url.searchParams.set(k, v));
+
+  const res = await fetch(url.toString(), {
+    method: args.method,
+    headers: {
+      apikey: args.serviceKey,
+      authorization: `Bearer ${args.serviceKey}`,
+      'content-type': 'application/json',
+      ...(args.prefer ? { prefer: args.prefer } : {}),
+    },
+    body: args.body ? JSON.stringify(args.body) : undefined,
+  });
+  const data = await res.json().catch(() => null);
+  return { ok: res.ok, status: res.status, data };
+};
+
+const fetchUser = async (supabaseUrl: string, anonKey: string, authHeader: string) => {
+  const res = await fetch(`${supabaseUrl}/auth/v1/user`, {
+    method: 'GET',
+    headers: {
+      apikey: anonKey,
+      authorization: authHeader,
+    },
+  });
+
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null) as any;
+  return data?.id ? { id: String(data.id) } : null;
 };
 
 const fetchBinanceDeposit = async (args: {
@@ -73,29 +113,29 @@ const fetchBinanceDeposit = async (args: {
   return { ok: true as const, deposit: match };
 };
 
-Deno.serve(async (req) => {
+const denoServe: ((handler: (req: Request) => Response | Promise<Response>) => void) | null =
+  (globalThis as any)?.Deno?.serve ?? null;
+
+if (!denoServe) {
+  throw new Error('Deno runtime required');
+}
+
+denoServe(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json(405, { ok: false, error: 'method_not_allowed' });
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
-  const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY') ?? '';
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const supabaseUrl = getEnv('SUPABASE_URL');
+  const supabaseAnonKey = getEnv('SUPABASE_ANON_KEY');
+  const serviceKey = getEnv('SUPABASE_SERVICE_ROLE_KEY');
   if (!supabaseUrl || !supabaseAnonKey) return json(500, { ok: false, error: 'supabase_env_missing' });
 
   const authHeader = req.headers.get('Authorization') ?? '';
   if (!authHeader) return json(401, { ok: false, error: 'missing_authorization' });
 
-  const anon = createClient(supabaseUrl, supabaseAnonKey, {
-    global: { headers: { Authorization: authHeader } },
-  });
-
-  const userRes = await anon.auth.getUser();
-  const user = userRes.data?.user ?? null;
+  const user = await fetchUser(supabaseUrl, supabaseAnonKey, authHeader);
   if (!user) return json(401, { ok: false, error: 'invalid_session' });
 
   if (!serviceKey) return json(500, { ok: false, error: 'service_role_missing' });
-
-  const svc = createClient(supabaseUrl, serviceKey);
 
   const payload = await req.json().catch(() => null) as any;
   const externalId = String(payload?.external_id ?? payload?.order_id ?? payload?.txid ?? '').trim();
@@ -111,9 +151,14 @@ Deno.serve(async (req) => {
   let depositRow: any = null;
 
   {
-    const insertRes = await svc
-      .from('wallet_deposits')
-      .insert({
+    const inserted = await postgrest({
+      supabaseUrl,
+      serviceKey,
+      method: 'POST',
+      path: '/rest/v1/wallet_deposits',
+      query: { select: '*' },
+      prefer: 'return=representation',
+      body: {
         user_id: user.id,
         provider: 'BINANCE',
         external_id: externalId,
@@ -122,25 +167,28 @@ Deno.serve(async (req) => {
         amount,
         status: 'PENDING',
         raw: { requested_amount: amount, asset, network },
-      })
-      .select('*')
-      .single();
+      },
+    });
 
-    if (!insertRes.error) {
-      depositRow = insertRes.data;
+    if (inserted.ok && Array.isArray(inserted.data) && inserted.data[0]) {
+      depositRow = inserted.data[0];
     } else {
-      const { data: existing } = await svc
-        .from('wallet_deposits')
-        .select('*')
-        .eq('provider', 'BINANCE')
-        .eq('external_id', externalId)
-        .limit(1)
-        .maybeSingle();
+      const existingRes = await postgrest({
+        supabaseUrl,
+        serviceKey,
+        method: 'GET',
+        path: '/rest/v1/wallet_deposits',
+        query: {
+          select: '*',
+          provider: 'eq.BINANCE',
+          external_id: `eq.${externalId}`,
+          limit: '1',
+        },
+      });
 
+      const existing = Array.isArray(existingRes.data) ? existingRes.data[0] : null;
       if (!existing) return json(500, { ok: false, error: 'deposit_insert_failed' });
-      if (String(existing.user_id) !== String(user.id)) {
-        return json(409, { ok: false, error: 'external_id_already_claimed' });
-      }
+      if (String(existing.user_id) !== String(user.id)) return json(409, { ok: false, error: 'external_id_already_claimed' });
       depositRow = existing;
     }
   }
@@ -149,8 +197,8 @@ Deno.serve(async (req) => {
     return json(200, { ok: true, status: 'CONFIRMED', credited: false, deposit: depositRow });
   }
 
-  const binanceApiKey = Deno.env.get('BINANCE_API_KEY') ?? '';
-  const binanceApiSecret = Deno.env.get('BINANCE_API_SECRET') ?? '';
+  const binanceApiKey = getEnv('BINANCE_API_KEY');
+  const binanceApiSecret = getEnv('BINANCE_API_SECRET');
   if (!binanceApiKey || !binanceApiSecret) {
     return json(200, { ok: false, status: 'PENDING', error: 'binance_not_configured', deposit: depositRow });
   }
@@ -191,15 +239,16 @@ Deno.serve(async (req) => {
     });
   }
 
-  const confirmRes = await svc.rpc('confirm_wallet_deposit', {
-    p_user_id: user.id,
-    p_provider: 'BINANCE',
-    p_external_id: externalId,
+  const confirmed = await postgrest({
+    supabaseUrl,
+    serviceKey,
+    method: 'POST',
+    path: '/rest/v1/rpc/confirm_wallet_deposit',
+    body: { p_user_id: user.id, p_provider: 'BINANCE', p_external_id: externalId },
   });
 
-  if (confirmRes.error) {
-    return json(500, { ok: false, status: 'PENDING', error: 'confirm_failed' });
-  }
+  if (!confirmed.ok) return json(500, { ok: false, status: 'PENDING', error: 'confirm_failed' });
+  const credited = Array.isArray(confirmed.data) ? Boolean(confirmed.data?.[0]?.credited) : false;
 
-  return json(200, { ok: true, status: 'CONFIRMED', credited: Boolean(confirmRes.data?.[0]?.credited), deposit: depositRow });
+  return json(200, { ok: true, status: 'CONFIRMED', credited, deposit: depositRow });
 });

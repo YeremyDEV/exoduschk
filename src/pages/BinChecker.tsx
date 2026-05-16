@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, CreditCard, MapPin, Globe, ShieldCheck, Database, Info } from 'lucide-react';
+import { supabase } from '../utils/supabase';
 
 const BinChecker = () => {
   const [bin, setBin] = useState('');
@@ -14,21 +15,13 @@ const BinChecker = () => {
     setLoading(true);
     setResult(null);
     try {
-      // Use public bin lookup API
-      const response = await fetch(`https://lookup.binlist.net/${bin.substring(0, 6)}`);
-      if (!response.ok) throw new Error('BIN not found or rate limited');
-      const data = await response.json();
-      
-      setResult({
-        bin: bin.substring(0, 6),
-        brand: data.scheme ? data.scheme.toUpperCase() : 'UNKNOWN',
-        type: data.type ? data.type.toUpperCase() : 'UNKNOWN',
-        level: data.tier ? data.tier.toUpperCase() : 'UNKNOWN',
-        bank: data.bank && data.bank.name ? data.bank.name.toUpperCase() : 'UNKNOWN',
-        country: data.country && data.country.name ? data.country.name.toUpperCase() : 'UNKNOWN',
-        countryCode: data.country && data.country.alpha2 ? data.country.alpha2.toUpperCase() : 'UNKNOWN',
-        flag: data.country && data.country.emoji ? data.country.emoji : '🏳️'
+      const bin6 = bin.substring(0, 6);
+      const { data, error } = await supabase.functions.invoke('tool-runner', {
+        body: { action: 'bin-lookup', module: 'bin-checker', inputA: bin6 },
       });
+      if (error) throw error;
+      if (!(data as any)?.ok) throw new Error(String((data as any)?.error ?? 'lookup_failed'));
+      setResult((data as any).result);
     } catch (error) {
       console.error(error);
       setResult({
