@@ -151,6 +151,7 @@ export const getLocalDB = () => {
       plans: defaultPlans,
       licenses: [],
       invoices: [],
+      wallet_deposits: [],
       notifications: initialNotifications,
       group_channels: initialChannels,
       group_messages: initialMessages,
@@ -214,6 +215,7 @@ export const getLocalDB = () => {
     if (!Array.isArray(db.plans)) db.plans = defaultPlans;
     if (!Array.isArray(db.licenses)) db.licenses = [];
     if (!Array.isArray(db.invoices)) db.invoices = [];
+    if (!Array.isArray(db.wallet_deposits)) db.wallet_deposits = [];
     if (!Array.isArray(db.notifications)) db.notifications = [];
     if (!Array.isArray(db.group_channels)) db.group_channels = [];
     if (!Array.isArray(db.group_messages)) db.group_messages = [];
@@ -772,6 +774,18 @@ export const localSupabase = {
       },
     };
     return api;
+  },
+  storage: {
+    from: (bucket: string) => ({
+      upload: async (path: string, _file: File) => {
+        // Simulador de subida local
+        console.log(`Mock storage upload to ${bucket}/${path}`);
+        return { data: { path }, error: null };
+      },
+      getPublicUrl: (path: string) => {
+        return { data: { publicUrl: `https://mock-storage.local/${bucket}/${path}` } };
+      }
+    })
   },
   __internal: {
     generateId,

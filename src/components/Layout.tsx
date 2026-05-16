@@ -125,8 +125,49 @@ const SidebarGroup = ({
 const SupportChat = ({ userId, username }: { userId: string | null; username: string }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [threadId, setThreadId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<Array<{ id: string; sender: string; message: string; created_at: string }>>([]);
+  const [messages, setMessages] = useState<Array<{ id: string; sender: string; message: string; created_at: string; media_url?: string }>>([]);
   const [draft, setDraft] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !userId || !threadId) return;
+
+    setIsUploading(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${userId}_${Date.now()}.${fileExt}`;
+      const filePath = `support/${threadId}/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('chat_media')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('chat_media')
+        .getPublicUrl(filePath);
+
+      const msg = {
+        id: `msg_${Math.random().toString(36).slice(2, 8)}_${Date.now().toString(36)}`,
+        thread_id: threadId,
+        sender: 'USER',
+        sender_id: userId,
+        message: `Attached file: ${file.name}`,
+        media_url: publicUrl,
+        created_at: new Date().toISOString(),
+      };
+      await supabase.from('support_messages').insert([msg]);
+    } catch (err) {
+      console.error('Error uploading file:', err);
+      alert('Failed to upload file. Please ensure storage is configured properly.');
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   useEffect(() => {
     if (!userId) return;
@@ -255,6 +296,19 @@ const SupportChat = ({ userId, username }: { userId: string | null; username: st
                     <div className={m.sender === 'USER' ? 'bg-hacking-green/10 p-3 rounded-lg border border-hacking-green/20 max-w-[85%]' : 'bg-dark-lighter p-3 rounded-lg border border-dark-border max-w-[85%]'}>
                       <p className="text-hacking-green font-bold mb-1">{m.sender}:</p>
                       <p className="text-gray-300 whitespace-pre-wrap">{m.message}</p>
+                      {m.media_url && (
+                        <div className="mt-2">
+                          {m.media_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) ? (
+                            <img src={m.media_url} alt="attachment" className="max-w-full rounded border border-dark-border" />
+                          ) : m.media_url.match(/\.(mp4|webm|ogg)$/i) ? (
+                            <video src={m.media_url} controls className="max-w-full rounded border border-dark-border" />
+                          ) : (
+                            <a href={m.media_url} target="_blank" rel="noopener noreferrer" className="text-hacking-green underline break-all">
+                              Download Attachment
+                            </a>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))
@@ -262,25 +316,44 @@ const SupportChat = ({ userId, username }: { userId: string | null; username: st
             </div>
 
             <div className="p-4 border-t border-dark-border bg-dark-lighter/50">
-              <div className="relative">
-                <input 
-                  type="text" 
-                  placeholder="Enter_Message..." 
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') send();
-                  }}
-                  className="w-full bg-dark border border-dark-border rounded-lg pl-3 pr-10 py-2 text-[10px] font-mono focus:border-hacking-green transition-all outline-none"
+              <div className="flex items-center gap-2">
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
+                  className="hidden"
+                  accept="image/*,video/*,.pdf,.doc,.docx"
+                  title="Attach file"
                 />
-                <button 
+                <button
                   type="button"
-                  onClick={send}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-hacking-green hover:text-white transition-colors"
-                  title="Send Message"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                  className={cn("p-2 rounded-lg transition-colors border", isUploading ? "bg-dark-border text-gray-500 border-dark-border" : "bg-dark text-gray-400 hover:text-hacking-green border-dark-border hover:border-hacking-green/30")}
+                  title="Attach File"
                 >
-                  <Plus size={16} className="rotate-45" />
+                  <Plus size={16} />
                 </button>
+                <div className="relative flex-1">
+                  <input 
+                    type="text" 
+                    placeholder="Enter_Message..." 
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') send();
+                    }}
+                    className="w-full bg-dark border border-dark-border rounded-lg pl-3 pr-10 py-2 text-[10px] font-mono focus:border-hacking-green transition-all outline-none"
+                  />
+                  <button 
+                    type="button"
+                    onClick={send}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-hacking-green hover:text-white transition-colors"
+                    title="Send Message"
+                  >
+                    <Plus size={16} className="rotate-45" />
+                  </button>
+                </div>
               </div>
             </div>
           </motion.div>
@@ -494,7 +567,7 @@ const Layout = () => {
       <SupportChat userId={user?.id ?? null} username={profile?.username || 'OPERATOR'} />
       
       {/* Sidebar Desktop */}
-      <motion.aside 
+      <motion.aside
         animate={{ width: collapsed ? 80 : 260 }}
         className="hidden md:flex flex-col border-r border-dark-border bg-dark-lighter/50 backdrop-blur-xl z-30"
       >
@@ -795,6 +868,7 @@ const Layout = () => {
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <NotificationTicker />
         <header className="h-16 border-b border-dark-border flex items-center justify-between px-6 bg-dark-lighter/30 backdrop-blur-md z-20">
           <div className="flex items-center gap-4">
             <h1 className="text-[10px] font-mono text-gray-500 hidden sm:block tracking-widest uppercase">

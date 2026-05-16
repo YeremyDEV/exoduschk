@@ -7,25 +7,43 @@ const BinChecker = () => {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
 
-  const handleCheck = (e: React.FormEvent) => {
+  const handleCheck = async (e: React.FormEvent) => {
     e.preventDefault();
     if (bin.length < 6) return;
 
     setLoading(true);
-    // Simulate API call
-    setTimeout(() => {
+    setResult(null);
+    try {
+      // Use public bin lookup API
+      const response = await fetch(`https://lookup.binlist.net/${bin.substring(0, 6)}`);
+      if (!response.ok) throw new Error('BIN not found or rate limited');
+      const data = await response.json();
+      
       setResult({
         bin: bin.substring(0, 6),
-        brand: 'VISA',
-        type: 'DEBIT',
-        level: 'PLATINUM',
-        bank: 'CHASE BANK, N.A.',
-        country: 'UNITED STATES',
-        countryCode: 'US',
-        flag: '🇺🇸'
+        brand: data.scheme ? data.scheme.toUpperCase() : 'UNKNOWN',
+        type: data.type ? data.type.toUpperCase() : 'UNKNOWN',
+        level: data.tier ? data.tier.toUpperCase() : 'UNKNOWN',
+        bank: data.bank && data.bank.name ? data.bank.name.toUpperCase() : 'UNKNOWN',
+        country: data.country && data.country.name ? data.country.name.toUpperCase() : 'UNKNOWN',
+        countryCode: data.country && data.country.alpha2 ? data.country.alpha2.toUpperCase() : 'UNKNOWN',
+        flag: data.country && data.country.emoji ? data.country.emoji : '🏳️'
       });
+    } catch (error) {
+      console.error(error);
+      setResult({
+        bin: bin.substring(0, 6),
+        brand: 'NOT FOUND',
+        type: '—',
+        level: '—',
+        bank: '—',
+        country: '—',
+        countryCode: '—',
+        flag: '🏳️'
+      });
+    } finally {
       setLoading(false);
-    }, 1500);
+    }
   };
 
   return (
@@ -93,7 +111,7 @@ const BinChecker = () => {
                     <item.icon size={16} />
                     <span className="text-xs font-mono uppercase">{item.label}</span>
                   </div>
-                  <span className="font-bold text-sm text-hacking-green">{result.value}</span>
+                  <span className="font-bold text-sm text-hacking-green">{item.value}</span>
                 </div>
               ))}
             </div>

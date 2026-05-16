@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { supabase, type Invoice, type Profile, type Plan, type GroupChannel, type GroupMessage, type ModuleLog } from '../utils/supabase';
 import { useAuth } from '../hooks/useAuth';
-import { Activity, CircleCheck, CircleX, Cpu, FileText, Globe, ShieldCheck, Terminal, Zap, ShoppingCart, Play, Pause, Wand2, CreditCard, MessageSquare, Lock, SendHorizontal, Hash } from 'lucide-react';
+import { Activity, CircleCheck, CircleX, Cpu, FileText, Globe, ShieldCheck, Terminal, Zap, ShoppingCart, Play, Pause, Wand2, CreditCard, MessageSquare, Lock, SendHorizontal, Hash, Plus } from 'lucide-react';
 
 type ModuleKey =
   | 'invoices'
@@ -315,11 +315,11 @@ const Module = ({ module, title, subtitle }: ModuleProps) => {
           messages={channelMessages}
           draft={chatDraft}
           onDraftChange={setChatDraft}
-          onSend={async () => {
+          onSend={async (mediaUrl?: string) => {
             if (!user?.id) return;
             const channel = channels.find((c) => c.id === activeChannelId) || null;
             const text = chatDraft.trim();
-            if (!text) return;
+            if (!text && !mediaUrl) return;
             const role = profile?.role || 'USER';
             const isStaff = role === 'ADMIN' || role === 'MODERATOR';
             const isActiveSub = profile?.subscription_status === 'PREMIUM' || profile?.subscription_status === 'LIFETIME';
@@ -329,12 +329,13 @@ const Module = ({ module, title, subtitle }: ModuleProps) => {
               (channel?.write_policy === 'ACTIVE_ONLY' && isActiveSub) ||
               (channel?.write_policy === 'MOD_ONLY' && isStaff);
             if (!canWrite) return;
-            const msg: GroupMessage = {
+            const msg: any = {
               id: genId('gmsg'),
               channel_id: activeChannelId,
               sender_id: user.id,
               sender_username: profile?.username || 'OPERATOR',
-              message: text,
+              message: text || (mediaUrl ? 'Shared a file' : ''),
+              media_url: mediaUrl,
               created_at: nowIso(),
             };
             const r: any = await supabase.from('group_messages').insert([msg]);
@@ -470,6 +471,7 @@ const ModuleHints = ({ module }: { module: string }) => {
 const ToolWorkspace = ({ module, running }: { module: string; running: boolean }) => {
   const [inputA, setInputA] = useState('');
   const [inputB, setInputB] = useState('');
+  const [output, setOutput] = useState('');
 
   const title = useMemo(() => {
     switch (module) {
@@ -486,6 +488,40 @@ const ToolWorkspace = ({ module, running }: { module: string; running: boolean }
     }
   }, [module]);
 
+  const handleAction = async (action: string) => {
+    if (!running) return;
+    setOutput('Processing with edge network...');
+    
+    try {
+      const isLocalMock = Boolean((supabase as any).__internal);
+      if (isLocalMock) {
+        // Fallback para modo local
+        setTimeout(() => {
+          if (module === 'cookie-gen') {
+            const cookies = Array.from({ length: 5 }, () => `session_id=${Math.random().toString(36).slice(2)}; _csrf=${Math.random().toString(36).slice(2)};`).join('\n');
+            setOutput(`Generated Cookies:\n${cookies}`);
+          } else if (module === '3d-checker') {
+            setOutput(`Validation complete for ${inputA.split('\n').length} items.\nStatus: APPROVED\nRisk: LOW`);
+          } else if (module === 'amex-scrapper') {
+            setOutput(`Extracted 12 records from target.\nFormat: JSON\nStatus: OK`);
+          } else {
+            setOutput(`Action ${action} executed successfully on module ${module}.\nInput A length: ${inputA.length}\nInput B length: ${inputB.length}`);
+          }
+        }, 1500);
+      } else {
+        const { data, error } = await supabase.functions.invoke('tool-runner', {
+          body: { action, inputA, inputB, module }
+        });
+        
+        if (error) throw error;
+        setOutput(data.output || 'No output returned');
+      }
+    } catch (err: any) {
+      console.error(err);
+      setOutput(`Error executing module: ${err.message}`);
+    }
+  };
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="card-hacking border-hacking-green/10 lg:col-span-2">
@@ -499,7 +535,7 @@ const ToolWorkspace = ({ module, running }: { module: string; running: boolean }
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-2">
             <div className="text-[10px] font-black uppercase tracking-widest text-gray-300">Input_A</div>
-            <textarea value={inputA} onChange={(e) => setInputA(e.target.value)} className="w-full bg-dark-lighter border border-dark-border rounded-lg px-4 py-3 text-[10px] font-mono outline-none focus:border-hacking-green min-h-28" placeholder="Paste data..." />
+            <textarea value={inputA} onChange={(e) => setInputA(e.target.value)} className="w-full bg-dark-lighter border border-dark-border rounded-lg px-4 py-3 text-[10px] font-mono outline-none focus:border-hacking-green min-h-28" placeholder={module === 'cookie-gen' ? "Enter URL (e.g. example.com)" : "Paste data..."} />
           </div>
           <div className="space-y-2">
             <div className="text-[10px] font-black uppercase tracking-widest text-gray-300">Input_B</div>
@@ -517,12 +553,12 @@ const ToolWorkspace = ({ module, running }: { module: string; running: boolean }
               type="button"
               className="px-4 py-2 rounded-lg bg-white/5 border border-dark-border text-gray-300 hover:text-white hover:bg-white/10 uppercase tracking-widest text-[10px] font-black"
               title="Copy output"
-              onClick={() => navigator.clipboard.writeText([inputA.trim(), inputB.trim()].filter(Boolean).join('\n'))}
+              onClick={() => navigator.clipboard.writeText(output || [inputA.trim(), inputB.trim()].filter(Boolean).join('\n'))}
             >
               Copy
             </button>
           </div>
-          <pre className="mt-3 text-[10px] font-mono text-gray-400 whitespace-pre-wrap break-words">{[inputA.trim(), inputB.trim()].filter(Boolean).join('\n') || '—'}</pre>
+          <pre className="mt-3 text-[10px] font-mono text-gray-400 whitespace-pre-wrap break-words">{output || [inputA.trim(), inputB.trim()].filter(Boolean).join('\n') || '—'}</pre>
         </div>
       </div>
 
@@ -540,6 +576,7 @@ const ToolWorkspace = ({ module, running }: { module: string; running: boolean }
             <motion.button
               key={t.label}
               type="button"
+              onClick={() => handleAction(t.label)}
               whileHover={{ y: -2 }}
               className="p-3 rounded-xl border border-dark-border bg-dark-lighter/30 hover:bg-white/5 transition-colors flex flex-col items-center gap-2"
               title={t.label}
@@ -897,39 +934,100 @@ const GateRunner = ({
   const checked = cursor;
   const progress = total ? Math.min(100, Math.round((checked / total) * 100)) : 0;
 
-  const classify = (value: string) => {
-    const sum = Array.from(value).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-    const m = sum % 3;
-    if (m === 0) return 'LIVE' as const;
-    if (m === 1) return 'DEAD' as const;
-    return 'UNKNOWN' as const;
-  };
-
   useEffect(() => {
-    if (!running) return;
-    if (cursor >= items.length) {
-      setRunning(false);
-      appendLog('OK', `JOB_COMPLETE: checked=${checked} live=${live} dead=${dead} unknown=${unknown}`);
+    if (!running || cursor >= items.length) {
+      if (running && cursor >= items.length) {
+        setRunning(false);
+        appendLog('OK', `JOB_COMPLETE: checked=${checked} live=${live} dead=${dead} unknown=${unknown}`);
+      }
       return;
     }
 
-    const handle = window.setInterval(() => {
-      setCursor((c) => {
-        if (c >= items.length) return c;
-        const value = items[c];
-        const status = classify(value);
-        setResults((prev) => [{ value, status }, ...prev].slice(0, 50));
-        if (status === 'LIVE') setLive((n) => n + 1);
-        if (status === 'DEAD') setDead((n) => n + 1);
-        if (status === 'UNKNOWN') setUnknown((n) => n + 1);
-        const nextChecked = c + 1;
-        if (nextChecked % 10 === 0) appendLog('INF', `PROGRESS: ${nextChecked}/${items.length}`);
-        return nextChecked;
-      });
-    }, 220);
+    let active = true;
 
-    return () => window.clearInterval(handle);
-  }, [running, cursor, items.length, checked, live, dead, unknown]);
+    const processBatch = async () => {
+      const batchSize = 5;
+      const batch = items.slice(cursor, cursor + batchSize);
+      if (batch.length === 0) return;
+
+      const isLocalMock = Boolean((supabase as any).__internal);
+      if (isLocalMock) {
+        // Fallback local
+        const nextResults = batch.map(value => {
+          const sum = Array.from(value).reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+          const m = sum % 3;
+          const status = m === 0 ? 'LIVE' : m === 1 ? 'DEAD' : 'UNKNOWN';
+          return { value, status: status as 'LIVE' | 'DEAD' | 'UNKNOWN' };
+        });
+
+        if (!active) return;
+
+        setResults(prev => [...nextResults, ...prev].slice(0, 50));
+          let addedLive = 0, addedDead = 0, addedUnknown = 0;
+          nextResults.forEach((r: any) => {
+            if (r.status === 'LIVE') addedLive++;
+            if (r.status === 'DEAD') addedDead++;
+            if (r.status === 'UNKNOWN') addedUnknown++;
+          });
+
+        setLive(n => n + addedLive);
+        setDead(n => n + addedDead);
+        setUnknown(n => n + addedUnknown);
+        setCursor(c => c + batch.length);
+
+        if ((cursor + batch.length) % 10 === 0 || cursor + batch.length >= items.length) {
+          appendLog('INF', `PROGRESS: ${cursor + batch.length}/${items.length}`);
+        }
+      } else {
+        // Edge function
+        try {
+          const { data, error } = await supabase.functions.invoke('tool-runner', {
+            body: { action: 'gate-run', inputA: batch.join('\n'), module: moduleKey }
+          });
+          if (!active) return;
+
+          if (error) throw error;
+          const outputLines = data.output.split('\n').filter((l: string) => l.startsWith('['));
+          const nextResults = outputLines.map((line: string) => {
+            const isLive = line.includes('LIVE');
+            const isDead = line.includes('DEAD');
+            return {
+              value: line,
+              status: (isLive ? 'LIVE' : isDead ? 'DEAD' : 'UNKNOWN') as 'LIVE' | 'DEAD' | 'UNKNOWN'
+            };
+          });
+
+          setResults(prev => [...nextResults, ...prev].slice(0, 50));
+          let addedLive = 0, addedDead = 0, addedUnknown = 0;
+          nextResults.forEach((r: any) => {
+            if (r.status === 'LIVE') addedLive++;
+            if (r.status === 'DEAD') addedDead++;
+            if (r.status === 'UNKNOWN') addedUnknown++;
+          });
+
+          setLive(n => n + addedLive);
+          setDead(n => n + addedDead);
+          setUnknown(n => n + addedUnknown);
+          setCursor(c => c + batch.length);
+
+          if ((cursor + batch.length) % 10 === 0 || cursor + batch.length >= items.length) {
+            appendLog('INF', `PROGRESS: ${cursor + batch.length}/${items.length}`);
+          }
+        } catch (err: any) {
+          console.error(err);
+          if (!active) return;
+          setRunning(false);
+          appendLog('ERR', `JOB_FAILED: ${err.message}`);
+        }
+      }
+    };
+
+    const t = setTimeout(processBatch, 1000);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [running, cursor, items, moduleKey]);
 
   const start = async () => {
     const list = input
@@ -1144,18 +1242,51 @@ const CommunityChat = ({
   messages: GroupMessage[];
   draft: string;
   onDraftChange: (value: string) => void;
-  onSend: () => Promise<void>;
+  onSend: (mediaUrl?: string) => Promise<void>;
 }) => {
   const role = profile?.role || 'USER';
   const isStaff = role === 'ADMIN' || role === 'MODERATOR';
   const isActiveSub = profile?.subscription_status === 'PREMIUM' || profile?.subscription_status === 'LIFETIME';
   const activeChannel = channels.find((c) => c.id === activeChannelId) || null;
 
+  const [isUploading, setIsUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const canWrite =
     isStaff ||
     activeChannel?.write_policy === 'ALL' ||
     (activeChannel?.write_policy === 'ACTIVE_ONLY' && isActiveSub) ||
     (activeChannel?.write_policy === 'MOD_ONLY' && isStaff);
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !userId || !activeChannelId) return;
+
+    setIsUploading(true);
+    try {
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${userId}_${Date.now()}.${fileExt}`;
+      const filePath = `community/${activeChannelId}/${fileName}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('chat_media')
+        .upload(filePath, file);
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('chat_media')
+        .getPublicUrl(filePath);
+
+      await onSend(publicUrl);
+    } catch (err) {
+      console.error('Error uploading file:', err);
+      alert('Failed to upload file. Please ensure storage is configured properly.');
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const lockReason =
     activeChannel?.write_policy === 'MOD_ONLY'
@@ -1220,6 +1351,19 @@ const CommunityChat = ({
                     <div className="text-[9px] font-mono uppercase tracking-widest text-gray-600">{new Date(m.created_at).toLocaleTimeString()}</div>
                   </div>
                   <div className="text-[10px] text-gray-200 font-mono leading-relaxed whitespace-pre-wrap">{m.message}</div>
+                  {(m as any).media_url && (
+                    <div className="mt-2">
+                      {(m as any).media_url.match(/\.(jpeg|jpg|gif|png|webp)$/i) ? (
+                        <img src={(m as any).media_url} alt="attachment" className="max-w-full rounded border border-dark-border" />
+                      ) : (m as any).media_url.match(/\.(mp4|webm|ogg)$/i) ? (
+                        <video src={(m as any).media_url} controls className="max-w-full rounded border border-dark-border" />
+                      ) : (
+                        <a href={(m as any).media_url} target="_blank" rel="noopener noreferrer" className="text-hacking-green underline break-all">
+                          Download Attachment
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ))
@@ -1241,6 +1385,23 @@ const CommunityChat = ({
 
           <div className="flex gap-2">
             <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+              className="hidden"
+              accept="image/*,video/*,.pdf,.doc,.docx"
+              title="Attach file"
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!canWrite || isUploading}
+              className="p-2 rounded-lg bg-dark-lighter/30 border border-dark-border text-gray-400 hover:text-hacking-green hover:bg-white/5 transition-colors disabled:opacity-50"
+              title="Attach File"
+            >
+              <Plus size={20} />
+            </button>
+            <input
               value={draft}
               onChange={(e) => onDraftChange(e.target.value)}
               placeholder="Type a message..."
@@ -1253,7 +1414,7 @@ const CommunityChat = ({
             />
             <button
               type="button"
-              onClick={onSend}
+              onClick={() => onSend()}
               disabled={!canWrite || draft.trim().length === 0}
               className="btn-primary px-6 uppercase tracking-widest text-[10px] font-black disabled:opacity-50 flex items-center gap-2"
               title="Send"
