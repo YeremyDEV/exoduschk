@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Search, CreditCard, MapPin, Globe, ShieldCheck, Database, Info } from 'lucide-react';
 import { supabase } from '../utils/supabase';
@@ -7,6 +7,20 @@ const BinChecker = () => {
   const [bin, setBin] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
+  const [bulkInput, setBulkInput] = useState('');
+  const [bulkResults, setBulkResults] = useState<any[]>([]);
+  const [bulkProgress, setBulkProgress] = useState<{ total: number; done: number }>({ total: 0, done: 0 });
+  const [bulkLoading, setBulkLoading] = useState(false);
+
+  const bulkBins = useMemo(() => {
+    const raw = bulkInput
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .map((l) => l.replace(/\D/g, '').slice(0, 6))
+      .filter((l) => /^\d{6}$/.test(l));
+    return Array.from(new Set(raw)).slice(0, 200);
+  }, [bulkInput]);
 
   const handleCheck = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,6 +51,48 @@ const BinChecker = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleBulkCheck = async () => {
+    if (bulkBins.length === 0) return;
+    setBulkLoading(true);
+    setBulkResults([]);
+    setBulkProgress({ total: bulkBins.length, done: 0 });
+
+    const chunkSize = 8;
+    for (let i = 0; i < bulkBins.length; i += chunkSize) {
+      const chunk = bulkBins.slice(i, i + chunkSize);
+      const settled = await Promise.allSettled(
+        chunk.map(async (b) => {
+          const { data, error } = await supabase.functions.invoke('tool-runner', {
+            body: { action: 'bin-lookup', module: 'bin-checker', inputA: b },
+          });
+          if (error) throw error;
+          if (!(data as any)?.ok) throw new Error(String((data as any)?.error ?? 'lookup_failed'));
+          return (data as any).result;
+        })
+      );
+
+      const next = settled
+        .map((r, idx) => {
+          if (r.status === 'fulfilled') return r.value;
+          return {
+            bin: chunk[idx],
+            brand: 'NOT FOUND',
+            type: '—',
+            level: '—',
+            bank: '—',
+            country: '—',
+            countryCode: '—',
+            flag: '',
+          };
+        });
+
+      setBulkResults((prev) => [...prev, ...next]);
+      setBulkProgress((p) => ({ total: p.total, done: Math.min(p.total, p.done + chunk.length) }));
+    }
+
+    setBulkLoading(false);
   };
 
   return (
@@ -81,6 +137,72 @@ const BinChecker = () => {
             </div>
           </div>
         </form>
+      </div>
+
+      <div className="card-hacking backdrop-blur-md bg-dark-lighter/30 border-hacking-green/20 space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="text-xs font-mono text-hacking-green flex items-center gap-2">
+            <Database size={14} /> BULK_BIN_CHECKER
+          </h3>
+          <button
+            type="button"
+            onClick={handleBulkCheck}
+            disabled={bulkLoading || bulkBins.length === 0}
+            className="btn-primary px-6 py-2 text-xs uppercase tracking-widest disabled:opacity-50"
+            title="Check multiple BINs"
+          >
+            {bulkLoading ? 'RUNNING...' : `CHECK (${bulkBins.length})`}
+          </button>
+        </div>
+
+        <textarea
+          value={bulkInput}
+          onChange={(e) => setBulkInput(e.target.value)}
+          placeholder="Paste BINs here (one per line). Example:\n486796\n411111\n552433"
+          className="w-full bg-dark border border-dark-border rounded-lg px-4 py-3 text-[12px] font-mono outline-none focus:border-hacking-green min-h-32"
+        />
+
+        {bulkLoading && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-gray-500">
+              <span>Progress</span>
+              <span className="text-hacking-green">{bulkProgress.done}/{bulkProgress.total}</span>
+            </div>
+            <div className="h-2 bg-white/5 border border-dark-border rounded-full overflow-hidden">
+              <div
+                className="h-full bg-hacking-green"
+                style={{ width: `${bulkProgress.total ? Math.round((bulkProgress.done / bulkProgress.total) * 100) : 0}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {bulkResults.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left font-mono text-xs">
+              <thead className="text-gray-500 uppercase tracking-widest text-[10px]">
+                <tr className="border-b border-dark-border">
+                  <th className="py-3">BIN</th>
+                  <th className="py-3">BRAND</th>
+                  <th className="py-3">TYPE</th>
+                  <th className="py-3">BANK</th>
+                  <th className="py-3 text-right">COUNTRY</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-dark-border">
+                {bulkResults.map((r) => (
+                  <tr key={String(r.bin)} className="hover:bg-white/[0.02]">
+                    <td className="py-3 text-hacking-green">{r.bin}</td>
+                    <td className="py-3 text-gray-300">{r.brand}</td>
+                    <td className="py-3 text-gray-300">{r.type}</td>
+                    <td className="py-3 text-gray-300">{r.bank}</td>
+                    <td className="py-3 text-right text-gray-300">{`${r.country} ${r.flag || ''}`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {result && (

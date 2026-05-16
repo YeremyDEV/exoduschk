@@ -461,32 +461,29 @@ const NotificationTicker = () => {
   if (!current) return null;
 
   return (
-    <div className="mb-6">
-      <div className="card-hacking border-hacking-green/10 bg-dark-lighter/30 p-4">
-        <div className="flex items-start gap-4">
-          <div className="w-[3px] bg-hacking-green rounded-full shadow-[0_0_10px_rgba(0,255,65,0.6)] self-stretch" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-400">{current.title}</div>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={current.id}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.25 }}
-                className="mt-2 text-[12px] font-mono text-white truncate"
-                title={current.message}
-              >
-                {current.message}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-          <div className="hidden sm:flex items-center gap-2 text-[10px] font-mono uppercase tracking-widest text-gray-600">
-            <span className="text-hacking-green">{current.category}</span>
-            <span>•</span>
-            <span>{new Date(current.created_at).toLocaleTimeString()}</span>
-          </div>
-        </div>
+    <div className="h-10 border-b border-dark-border bg-dark-lighter/30 backdrop-blur-md flex items-center px-6 overflow-hidden">
+      <div className="w-[3px] h-5 bg-hacking-green rounded-full shadow-[0_0_10px_rgba(0,255,65,0.6)] mr-3 shrink-0" />
+      <div className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-500 shrink-0 mr-4">
+        {current.category}
+      </div>
+      <div className="min-w-0 flex-1 overflow-hidden">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={current.id}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2 }}
+            className="text-[11px] font-mono text-white whitespace-nowrap overflow-hidden text-ellipsis"
+            title={`${current.title}: ${current.message}`}
+          >
+            <span className="text-gray-400 mr-2">{current.title}:</span>
+            {current.message}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+      <div className="hidden sm:block text-[10px] font-mono uppercase tracking-widest text-gray-600 ml-4 shrink-0">
+        {new Date(current.created_at).toLocaleTimeString()}
       </div>
     </div>
   );
