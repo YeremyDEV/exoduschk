@@ -114,8 +114,8 @@ const BinChecker = () => {
             <div className="flex gap-3">
               <input 
                 type="text" 
-                maxLength={6}
-                placeholder="Enter 6-digit BIN (e.g. 411111)"
+                maxLength={19}
+                placeholder="Enter BIN or Full Card Number"
                 className="input-hacking flex-1 text-lg font-mono tracking-[0.5em]"
                 value={bin}
                 onChange={(e) => setBin(e.target.value.replace(/\D/g, ''))}

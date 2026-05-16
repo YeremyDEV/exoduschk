@@ -43,7 +43,7 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
 const GateRoute = () => {
   const params = useParams();
   const gateId = params.gateId || 'unknown';
-  return <Module module={`gate:${gateId}` as any} title="Gate Runner" subtitle="Run sandbox jobs, track results and logs" />;
+  return <Module key={`gate-${gateId}`} module={`gate:${gateId}` as any} title="Gate Runner" subtitle="Run sandbox jobs, track results and logs" />;
 };
 
 function App() {
