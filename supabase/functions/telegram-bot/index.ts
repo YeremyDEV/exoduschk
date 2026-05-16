@@ -304,7 +304,7 @@ denoServe(async (req: Request) => {
         return json(200, { ok: true });
       }
 
-      const cards = cardInput.split('\n').map(l => l.trim()).filter(Boolean);
+      const cards = cardInput.split('\n').map((l: string) => l.trim()).filter(Boolean);
       if (cards.length === 0) {
         await sendMessage(chatId, "❌ Formato inválido. Ingresa una tarjeta.");
         return json(200, { ok: true });

@@ -296,7 +296,7 @@ denoServe(async (req: Request) => {
   // Mass parts checker config from APIs/06c26e59-e1f5-42dc-96c5-5cf067709c79.txt
   if (action === "check-mass" || moduleKey === "check-mass") {
     try {
-      const part_numbers = payload?.part_numbers || inputA.split('\n').map(l => l.trim()).filter(Boolean);
+      const part_numbers = payload?.part_numbers || inputA.split('\n').map((l: string) => l.trim()).filter(Boolean);
       const inventory: Record<string, any> = {
         "AB123": { quantity: 5, location: "Warehouse A" },
         "EF789": { quantity: 12, location: "Warehouse B" }
@@ -317,7 +317,7 @@ denoServe(async (req: Request) => {
 
   // Handle all gate-run actions and stripe-specific modules
   if (action === "stripe-charge" || moduleKey === "stripe-checker" || action === "gate-run") {
-    const lines = inputA.split('\n').map(l => l.trim()).filter(Boolean);
+    const lines = inputA.split('\n').map((l: string) => l.trim()).filter(Boolean);
     const results = [];
     
     let lives = 0;
@@ -456,7 +456,7 @@ denoServe(async (req: Request) => {
 
   if (action === "gate-run") {
     // Default fallback for other gates
-    const lines = inputA.split('\n').map(l => l.trim()).filter(Boolean);
+    const lines = inputA.split('\n').map((l: string) => l.trim()).filter(Boolean);
     const results = lines.map(line => `[UNKNOWN] ${line} - gate not implemented`);
     return json(200, { ok: true, output: results.join('\n') });
   }
