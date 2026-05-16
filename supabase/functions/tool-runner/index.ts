@@ -239,12 +239,17 @@ const processStripeCard = async (cardInput: string) => {
     if (
       sourceLower.includes('your card was declined') ||
       sourceLower.includes('incorrect_number') ||
+      sourceLower.includes('incorrect_cvc') ||
+      sourceLower.includes('invalid_cvc') ||
+      sourceLower.includes('invalid_expiry_year') ||
+      sourceLower.includes('invalid_expiry_month') ||
       sourceLower.includes('card_declined') ||
       sourceLower.includes('your card does not support this type of purchase') ||
       sourceLower.includes('insufficient funds') ||
       sourceLower.includes('insufficient_funds') ||
       sourceLower.includes('card was declined') ||
-      sourceLower.includes('declined')
+      sourceLower.includes('declined') ||
+      sourceLower.includes('your card number is incorrect')
     ) {
       return { ok: true, result: { card: cardInput, status: 'FAIL', message: message || 'Card Declined ✗' } };
     } else if (SUCCESS_KEYWORDS.some(k => sourceLower.includes(k))) {
@@ -252,7 +257,14 @@ const processStripeCard = async (cardInput: string) => {
     }
 
     // Default to FAIL if we got an explicit decline error but it wasn't caught above
-    if (message && (message.toLowerCase().includes('decline') || message.toLowerCase().includes('fund'))) {
+    if (message && (
+      message.toLowerCase().includes('decline') || 
+      message.toLowerCase().includes('fund') || 
+      message.toLowerCase().includes('incorrect') || 
+      message.toLowerCase().includes('invalid') || 
+      message.toLowerCase().includes('not support') || 
+      message.toLowerCase().includes('expired')
+    )) {
       return { ok: true, result: { card: cardInput, status: 'FAIL', message: message } };
     }
 
@@ -328,12 +340,11 @@ denoServe(async (req: Request) => {
           // Format output based on gate type to match the requested configurations (e.g. Zuora/Chaos, Amazon, Braintree)
           let finalMsg = r.message;
           if (moduleKey.includes("amz")) {
-            finalMsg = r.status === 'SUCCESS' ? 'Order Placed successfully' : 'Payment revision needed';
+            finalMsg = r.status === 'SUCCESS' ? 'Order Placed successfully' : (r.status === 'FAIL' ? 'Payment revision needed' : r.message);
           } else if (moduleKey.includes("br-") || moduleKey.includes("braintree")) {
-            finalMsg = r.status === 'SUCCESS' ? '1000: Approved' : '2001: Insufficient Funds / Declined';
+            finalMsg = r.status === 'SUCCESS' ? '1000: Approved' : (r.status === 'FAIL' ? '2001: Insufficient Funds / Declined' : r.message);
           } else if (moduleKey === "cybersource" || moduleKey === "achievers") {
-            // Match zouran.py output
-            finalMsg = r.status === 'SUCCESS' ? 'Approved' : 'Your card\'s security code is incorrect. / Declined';
+            finalMsg = r.status === 'SUCCESS' ? 'Approved' : (r.status === 'FAIL' ? 'Your card\'s security code is incorrect. / Declined' : r.message);
           }
 
           results.push(`[${r.status === 'SUCCESS' ? 'LIVE' : r.status === 'FAIL' ? 'DEAD' : 'UNKNOWN'}] ${r.card} - ${finalMsg}`);
