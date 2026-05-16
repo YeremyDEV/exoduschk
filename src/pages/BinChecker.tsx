@@ -12,6 +12,12 @@ const BinChecker = () => {
   const [bulkProgress, setBulkProgress] = useState<{ total: number; done: number }>({ total: 0, done: 0 });
   const [bulkLoading, setBulkLoading] = useState(false);
 
+  // Generator State
+  const [genFormat, setGenFormat] = useState('');
+  const [genCount, setGenCount] = useState(10);
+  const [genResults, setGenResults] = useState<string[]>([]);
+  const [genInfo, setGenInfo] = useState<any>(null);
+
   const bulkBins = useMemo(() => {
     const raw = bulkInput
       .split('\n')
@@ -93,6 +99,65 @@ const BinChecker = () => {
     }
 
     setBulkLoading(false);
+  };
+
+  const handleGenerate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const formatStr = genFormat.trim() || bin.substring(0, 6) || '411111';
+    const cleanBin = formatStr.replace(/[^0-9xX]/g, '').substring(0, 16);
+    const binPrefix = cleanBin.replace(/[xX]/g, '').substring(0, 6);
+
+    // Try to get BIN info
+    if (binPrefix.length >= 6) {
+      try {
+        const { data } = await supabase.functions.invoke('tool-runner', {
+          body: { action: 'bin-lookup', module: 'bin-checker', inputA: binPrefix },
+        });
+        if (data?.ok) {
+          setGenInfo(data.result);
+        } else {
+          setGenInfo(null);
+        }
+      } catch (err) {
+        setGenInfo(null);
+      }
+    }
+
+    const count = Math.min(Math.max(1, genCount), 100);
+    const results = [];
+
+    const calculateLuhn = (partial: string) => {
+      let sum = 0;
+      let isEven = true;
+      for (let i = partial.length - 1; i >= 0; i--) {
+        let digit = parseInt(partial.charAt(i), 10);
+        if (isEven) {
+          digit *= 2;
+          if (digit > 9) digit -= 9;
+        }
+        sum += digit;
+        isEven = !isEven;
+      }
+      return (10 - (sum % 10)) % 10;
+    };
+
+    for (let i = 0; i < count; i++) {
+      let cardStr = cleanBin;
+      while (cardStr.length < 15) {
+        cardStr += Math.floor(Math.random() * 10).toString();
+      }
+      cardStr = cardStr.replace(/[xX]/g, () => Math.floor(Math.random() * 10).toString());
+      const checkDigit = calculateLuhn(cardStr);
+      const fullCard = cardStr + checkDigit;
+
+      const month = String(Math.floor(Math.random() * 12) + 1).padStart(2, '0');
+      const year = String(new Date().getFullYear() + Math.floor(Math.random() * 5));
+      const cvv = String(Math.floor(Math.random() * 900) + 100);
+
+      results.push(`${fullCard}|${month}|${year}|${cvv}`);
+    }
+
+    setGenResults(results);
   };
 
   return (
@@ -266,6 +331,64 @@ const BinChecker = () => {
             Our BIN database is updated every 24 hours. If a BIN is not found or displays incorrect information, please report it to the development team. All queries are encrypted and logged for security purposes.
           </p>
         </div>
+      </div>
+
+      <div className="card-hacking backdrop-blur-md bg-dark-lighter/30 border-hacking-green/20 space-y-4">
+        <div className="flex items-center justify-between gap-4">
+          <h3 className="text-xs font-mono text-hacking-green flex items-center gap-2">
+            <Database size={14} /> GENERADOR_DE_TARJETAS | [アスタ-CHK]
+          </h3>
+        </div>
+
+        <form onSubmit={handleGenerate} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="space-y-2 md:col-span-2">
+            <label className="text-[10px] font-mono uppercase tracking-widest text-gray-500">BIN / Format</label>
+            <input
+              type="text"
+              value={genFormat}
+              onChange={(e) => setGenFormat(e.target.value)}
+              placeholder="e.g. 410550 or 410550xxxxxxxxx"
+              className="w-full bg-dark border border-dark-border rounded-lg px-4 py-3 text-xs font-mono outline-none focus:border-hacking-green"
+            />
+          </div>
+          <div className="space-y-2">
+            <label className="text-[10px] font-mono uppercase tracking-widest text-gray-500">Amount</label>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={genCount}
+                onChange={(e) => setGenCount(parseInt(e.target.value) || 10)}
+                className="w-full bg-dark border border-dark-border rounded-lg px-4 py-3 text-xs font-mono outline-none focus:border-hacking-green"
+              />
+              <button
+                type="submit"
+                className="btn-primary px-6 text-xs uppercase tracking-widest"
+                title="Generate Cards"
+              >
+                Gen
+              </button>
+            </div>
+          </div>
+        </form>
+
+        {genResults.length > 0 && (
+          <div className="mt-4 p-4 bg-dark rounded-lg border border-dark-border">
+            {genInfo && (
+              <div className="mb-4 pb-4 border-b border-dark-border text-xs font-mono">
+                <div className="text-gray-400">点 Bin --&gt; <span className="text-white">{genInfo.bin}</span></div>
+                <div className="text-gray-400">点 Format: <span className="text-white">{genFormat || genInfo.bin}</span></div>
+                <div className="text-gray-400">点 Informacion --&gt; ( <span className="text-hacking-green font-bold">{genInfo.brand} - {genInfo.type} - {genInfo.bank} - {genInfo.country} {genInfo.flag}</span> )</div>
+              </div>
+            )}
+            <textarea
+              readOnly
+              value={genResults.join('\n')}
+              className="w-full bg-transparent text-gray-300 font-mono text-xs outline-none resize-none min-h-48"
+            />
+          </div>
+        )}
       </div>
     </div>
   );
