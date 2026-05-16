@@ -1,0 +1,41 @@
+from fastapi import FastAPI
+from pydantic import BaseModel
+from typing import List
+
+app = FastAPI()
+
+class PartCheckRequest(BaseModel):
+    part_numbers: List[str]
+
+class PartCheckResult(BaseModel):
+    part_number: str
+    available: bool
+    quantity: int
+    location: str | None = None
+
+@app.post("/api/check-mass")
+def check_mass(request: PartCheckRequest):
+    # Simulación de una base de datos
+    inventory = {
+        "AB123": {"quantity": 5, "location": "Warehouse A"},
+        "EF789": {"quantity": 12, "location": "Warehouse B"}
+    }
+
+    results = []
+    for pn in request.part_numbers:
+        if pn in inventory:
+            data = inventory[pn]
+            results.append({
+                "part_number": pn,
+                "available": True,
+                "quantity": data["quantity"],
+                "location": data["location"]
+            })
+        else:
+            results.append({
+                "part_number": pn,
+                "available": False,
+                "quantity": 0,
+                "location": None
+            })
+    return {"success": True, "checked_at": "2026-05-16T10:00:00Z", "results": results}

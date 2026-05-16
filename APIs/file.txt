@@ -1,0 +1,1 @@
+GET /api/v1/public/bearings/search?q=6205-2RS
