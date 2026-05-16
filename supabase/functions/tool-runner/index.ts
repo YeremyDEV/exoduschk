@@ -268,7 +268,7 @@ const processStripeCard = async (cardInput: string) => {
       return { ok: true, result: { card: cardInput, status: 'FAIL', message: message } };
     }
 
-    return { ok: true, result: { card: cardInput, status: 'UNKNOWN', message: message || 'Unknown Response' } };
+    return { ok: true, result: { card: cardInput, status: 'UNKNOWN', message: message || `Unknown HTTP ${donateRes.status}: ${donateHtml.substring(0, 60)}...` } };
 
   } catch (e: any) {
     return { ok: false, error: e.message || "checker_error" };

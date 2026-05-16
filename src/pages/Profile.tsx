@@ -1,4 +1,5 @@
 import { useAuth } from '../hooks/useAuth';
+import { supabase } from '../utils/supabase';
 import { 
   User, 
   Mail, 
@@ -153,7 +154,7 @@ const Profile = () => {
                     onChange={async (e) => {
                       if (!profile) return;
                       const next = e.target.checked;
-                      await supabase.from('profiles').update({ otp_enabled: next }).eq('id', profile.id);
+                      await (supabase as any).from('profiles').update({ otp_enabled: next }).eq('id', profile.id);
                     }}
                     className="rounded bg-dark border-dark-border text-hacking-green focus:ring-hacking-green" 
                   />
