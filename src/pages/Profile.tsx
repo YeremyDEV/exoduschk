@@ -144,8 +144,21 @@ const Profile = () => {
                 </button>
               </div>
 
-              <div className="text-[10px] font-mono text-gray-500 uppercase mt-4">
-                Bot Oficial: <a href="https://t.me/ExodusCHKBot" target="_blank" rel="noopener noreferrer" className="text-hacking-green hover:underline">@ExodusCHKBot</a>
+              <div className="text-[10px] font-mono text-gray-500 uppercase mt-4 flex items-center justify-between border-t border-hacking-green/10 pt-4">
+                <span>Bot Oficial: <a href="https://t.me/ExodusCHKBot" target="_blank" rel="noopener noreferrer" className="text-hacking-green hover:underline">@ExodusCHKBot</a></span>
+                <label className="flex items-center gap-2 cursor-pointer bg-dark px-3 py-2 rounded-lg border border-hacking-green/20">
+                  <input 
+                    type="checkbox" 
+                    checked={profile?.otp_enabled || false}
+                    onChange={async (e) => {
+                      if (!profile) return;
+                      const next = e.target.checked;
+                      await supabase.from('profiles').update({ otp_enabled: next }).eq('id', profile.id);
+                    }}
+                    className="rounded bg-dark border-dark-border text-hacking-green focus:ring-hacking-green" 
+                  />
+                  <span className="text-hacking-green font-bold">Activar OTP (Telegram)</span>
+                </label>
               </div>
             </div>
           </div>

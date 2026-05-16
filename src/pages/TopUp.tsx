@@ -67,26 +67,26 @@ const TopUp = () => {
 
   const plans = [
     {
-      title: "Basic_Infiltration",
-      price: "15.00",
-      credits: "500",
-      requests: "10k",
-      features: ["Standard Checkers", "Email Support", "Daily Limits", "No Gates OPS"],
+      title: "Plan 1 - BÁSICO",
+      price: "10.00",
+      credits: "7 DÍAS",
+      requests: "BASIC",
+      features: ["Acceso inmediato", "Soporte Básico"],
     },
     {
-      title: "Elite_Operator",
-      price: "45.00",
-      credits: "2000",
-      requests: "50k",
-      features: ["All Checkers Access", "Priority Support", "Increased Limits", "Basic Gates OPS"],
+      title: "Plan 2 - INTERMEDIO",
+      price: "15.00",
+      credits: "15 DÍAS",
+      requests: "MID",
+      features: ["Acceso inmediato", "Soporte Básico", "Gates Premium", "Extracción de pasarelas"],
       popular: true
     },
     {
-      title: "Ghost_Protocol",
-      price: "99.00",
-      credits: "LIFETIME",
-      requests: "UNLIMITED",
-      features: ["Unlimited Access", "Direct Dev Support", "No Daily Limits", "Full Gates OPS Access"],
+      title: "Plan 3 - AVANZADO",
+      price: "25.00",
+      credits: "30 DÍAS",
+      requests: "MAX",
+      features: ["Acceso inmediato", "Soporte Básico", "Gates Premium", "Extracción de pasarelas", "Asesorías Carding", "Extras y Bins Privados"],
     }
   ];
 

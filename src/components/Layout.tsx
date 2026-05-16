@@ -741,9 +741,8 @@ const Layout = () => {
               collapsed={collapsed}
               expanded={!!expandedGroups.chargeGates}
               onToggle={toggleGroup}
-              isActive={gateGroups.CHARGE_GATES.some((g) => location.pathname === `/gate/${g.id}`) || location.pathname === '/gates'}
+              isActive={gateGroups.CHARGE_GATES.some((g) => location.pathname === `/gate/${g.id}`)}
             >
-              <SidebarItem icon={Cpu} label="Gates OPS" to="/gates" active={location.pathname === '/gates'} collapsed={collapsed} indent={18} />
               {gateGroups.CHARGE_GATES.map((g) => (
                 <SidebarItem
                   key={g.id}

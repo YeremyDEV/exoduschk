@@ -9,6 +9,7 @@ const Register = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [keycode, setKeycode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -24,15 +25,28 @@ const Register = () => {
       const un = normalizeUsername(username);
       const pw = password;
       const cpw = confirmPassword;
+      const key = keycode.trim();
 
-      if (!un || !pw || !cpw) {
-        throw new Error('Missing required fields');
+      if (!un || !pw || !cpw || !key) {
+        throw new Error('Todos los campos son requeridos, incluyendo la licencia.');
       }
       if (!/^[a-z0-9._-]{3,20}$/.test(un)) {
         throw new Error('Username inválido (3-20, solo letras/números/._-)');
       }
-      if (pw.length < 8) throw new Error('Password must be at least 8 characters');
-      if (pw !== cpw) throw new Error('Passwords do not match');
+      if (pw.length < 8) throw new Error('Password debe tener al menos 8 caracteres');
+      if (pw !== cpw) throw new Error('Las contraseñas no coinciden');
+
+      // Check license
+      const { data: license, error: licErr } = await supabase
+        .from('licenses')
+        .select('*, plans(*)')
+        .eq('key', key)
+        .eq('status', 'AVAILABLE')
+        .single();
+
+      if (licErr || !license) {
+        throw new Error('Licencia inválida, expirada o ya en uso.');
+      }
 
       const email = `${un}@exoduschk.com`;
       const { data, error: signUpErr } = await supabase.auth.signUp({ email, password: pw });
@@ -42,6 +56,7 @@ const Register = () => {
       if (!userId) throw new Error('Registro incompleto.');
 
       if (data.session) {
+        const planName = license.plans?.name || 'PREMIUM';
         await supabase
           .from('profiles')
           .insert([
@@ -50,12 +65,19 @@ const Register = () => {
               username: un,
               telegram_id: un,
               balance: 0,
-              subscription_status: 'FREE',
-              credits: 0,
+              subscription_status: planName,
+              credits: 100, // Optional bonus for new licensed users
               otp_enabled: false,
               role: 'USER',
             },
           ]);
+        
+        // Claim the license
+        await supabase
+          .from('licenses')
+          .update({ status: 'ASSIGNED', assigned_user_id: userId })
+          .eq('id', license.id);
+
         navigate('/dashboard');
       } else {
         navigate('/login', { state: { registered: true } });
@@ -107,6 +129,21 @@ const Register = () => {
                   className="input-hacking w-full pl-12 text-sm"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Keycode (Licencia)</label>
+              <div className="relative">
+                <Shield className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                <input
+                  required
+                  type="text"
+                  placeholder="EXO-XXXX-XXXX-XXXX"
+                  className="input-hacking w-full pl-12 text-sm uppercase"
+                  value={keycode}
+                  onChange={(e) => setKeycode(e.target.value.toUpperCase())}
                 />
               </div>
             </div>

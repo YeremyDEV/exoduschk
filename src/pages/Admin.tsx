@@ -35,6 +35,7 @@ const Admin = () => {
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
   const selectedThread = useMemo(() => threads.find((t) => t.id === selectedThreadId) || null, [threads, selectedThreadId]);
   const [supportDraft, setSupportDraft] = useState('');
+  const [showClosedTickets, setShowClosedTickets] = useState(false);
 
   const [userSearch, setUserSearch] = useState('');
 
@@ -787,13 +788,19 @@ const Admin = () => {
           <motion.div key="support" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <div className="card-hacking border-hacking-green/10">
               <div className="flex items-center justify-between mb-4">
-                <div className="text-[10px] font-black uppercase tracking-widest text-gray-300">Tickets</div>
+                <div className="flex items-center gap-3">
+                  <div className="text-[10px] font-black uppercase tracking-widest text-gray-300">Tickets</div>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="checkbox" checked={showClosedTickets} onChange={(e) => setShowClosedTickets(e.target.checked)} className="rounded bg-dark border-dark-border text-hacking-green focus:ring-hacking-green" />
+                    <span className="text-[9px] text-gray-500 uppercase tracking-widest">Archived</span>
+                  </label>
+                </div>
                 <button type="button" onClick={loadAll} className="px-3 py-2 rounded-lg bg-white/5 border border-dark-border text-gray-300 hover:text-white hover:bg-white/10 uppercase tracking-widest text-[10px] font-black">
                   Refresh
                 </button>
               </div>
               <div className="space-y-2">
-                {threads.map((t) => (
+                {threads.filter(t => showClosedTickets || t.status === 'OPEN').map((t) => (
                   <button
                     key={t.id}
                     type="button"

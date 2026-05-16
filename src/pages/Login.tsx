@@ -8,6 +8,9 @@ import BackgroundEffects from '../components/BackgroundEffects';
 const Login = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [requiresOtp, setRequiresOtp] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -22,12 +25,37 @@ const Login = () => {
     setError(null);
 
     try {
+      if (requiresOtp) {
+        if (!otpCode || !userId) throw new Error('Ingresa el código OTP');
+        const { data: profile } = await supabase.from('profiles').select('otp_code, otp_expires_at').eq('id', userId).single();
+        if (!profile || profile.otp_code !== otpCode || new Date(profile.otp_expires_at) < new Date()) {
+          throw new Error('Código OTP inválido o expirado.');
+        }
+        sessionStorage.setItem('otpVerified', 'true');
+        navigate('/dashboard');
+        return;
+      }
+
       const un = normalizeUsername(username);
       const pw = password;
       if (!un || !pw) throw new Error('Missing credentials');
       const email = `${un}@exoduschk.com`;
-      const { error: signInErr } = await supabase.auth.signInWithPassword({ email, password: pw });
+      const { data, error: signInErr } = await supabase.auth.signInWithPassword({ email, password: pw });
       if (signInErr) throw signInErr;
+
+      const { data: profile } = await supabase.from('profiles').select('otp_enabled, telegram_chat_id').eq('id', data.user.id).single();
+      
+      if (profile?.otp_enabled) {
+        setRequiresOtp(true);
+        setUserId(data.user.id);
+        await supabase.functions.invoke('tool-runner', {
+          body: { action: 'send-otp', userId: data.user.id, chatId: profile.telegram_chat_id }
+        });
+        setLoading(false);
+        return;
+      }
+
+      sessionStorage.setItem('otpVerified', 'true');
       navigate('/dashboard');
     } catch (err: any) {
       setError(err.message || 'Invalid login credentials');
@@ -59,7 +87,7 @@ const Login = () => {
 
         <div className="card-hacking bg-dark-lighter/40 backdrop-blur-xl border-hacking-green/20">
           <form onSubmit={handleLogin} className="space-y-6">
-            {registered && (
+            {registered && !requiresOtp && (
               <div className="p-3 bg-hacking-green/10 border border-hacking-green/30 rounded-lg text-hacking-green text-[10px] font-mono uppercase">
                 ACCOUNT_CREATED: Inicia sesión. Si tu proyecto tiene confirmación de email activada en Supabase, desactívala para este flujo.
               </div>
@@ -70,42 +98,63 @@ const Login = () => {
               </div>
             )}
 
-            <div className="space-y-2">
-              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Username</label>
-              <div className="relative">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
-                <input
-                  required
-                  type="text"
-                  placeholder="Username"
-                  className="input-hacking w-full pl-12"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                />
-              </div>
-            </div>
+            {!requiresOtp ? (
+              <>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Username</label>
+                  <div className="relative">
+                    <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                    <input
+                      required
+                      type="text"
+                      placeholder="Username"
+                      className="input-hacking w-full pl-12"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                    />
+                  </div>
+                </div>
 
-            <div className="space-y-2">
-              <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Password</label>
-              <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
-                <input
-                  required
-                  type="password"
-                  placeholder="Password"
-                  className="input-hacking w-full pl-12"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+                <div className="space-y-2">
+                  <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                    <input
+                      required
+                      type="password"
+                      placeholder="Password"
+                      className="input-hacking w-full pl-12"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                    />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <label className="text-[10px] font-mono text-hacking-green ml-1 uppercase">Código OTP (Telegram)</label>
+                <div className="relative">
+                  <Shield className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={16} />
+                  <input
+                    required
+                    type="text"
+                    placeholder="Ingrese código de 6 dígitos"
+                    className="input-hacking w-full pl-12 tracking-widest text-center text-lg"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value)}
+                  />
+                </div>
+                <p className="text-[9px] text-gray-500 text-center font-mono uppercase mt-2">Revisa tu bot de Telegram enlazado.</p>
               </div>
-            </div>
+            )}
 
             <button 
               disabled={loading}
               type="submit" 
               className="btn-primary w-full flex items-center justify-center gap-2 group"
             >
-              {loading ? 'AUTHENTICATING...' : 'LOGIN'}
+              {loading ? 'AUTHENTICATING...' : requiresOtp ? 'VERIFY OTP' : 'LOGIN'}
               <Shield size={18} className={loading ? 'animate-spin' : 'group-hover:rotate-12 transition-transform'} />
             </button>
 

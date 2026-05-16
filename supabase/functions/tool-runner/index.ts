@@ -280,20 +280,44 @@ denoServe(async (req: Request) => {
     const lines = inputA.split('\n').map(l => l.trim()).filter(Boolean);
     const results = [];
     
+    let lives = 0;
+    let deads = 0;
+    let unknowns = 0;
+
     for (const line of lines) {
       const res = await processStripeCard(line);
       if (!res.ok) {
         results.push(`[UNKNOWN] ${line} - ${res.error}`);
+        unknowns++;
       } else {
         const r = res.result;
         if (r) {
+          if (r.status === 'SUCCESS') lives++;
+          else if (r.status === 'FAIL') deads++;
+          else unknowns++;
           results.push(`[${r.status === 'SUCCESS' ? 'LIVE' : r.status === 'FAIL' ? 'DEAD' : 'UNKNOWN'}] ${r.card} - ${r.message}`);
         } else {
           results.push(`[UNKNOWN] ${line} - no result returned`);
+          unknowns++;
         }
       }
     }
     
+    // Update global stats
+    const supabaseUrl = getEnv("SUPABASE_URL");
+    const supabaseKey = getEnv("SUPABASE_SERVICE_ROLE_KEY") || getEnv("SUPABASE_ANON_KEY");
+    if (supabaseUrl && supabaseKey) {
+      fetch(`${supabaseUrl}/rest/v1/rpc/increment_global_stats`, {
+        method: "POST",
+        headers: {
+          "apikey": supabaseKey,
+          "Authorization": `Bearer ${supabaseKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ p_lives: lives, p_deads: deads, p_unknowns: unknowns })
+      }).catch(e => console.error("Error updating stats", e));
+    }
+
     return json(200, { ok: true, output: results.join('\n') });
   }
 
@@ -320,6 +344,45 @@ denoServe(async (req: Request) => {
       }
       
       return json(200, { ok: true, output: `[+] Generated Cookies for ${target}:\n\n${cookies}` });
+    } catch (e: any) {
+      return json(200, { ok: false, error: e.message });
+    }
+  }
+
+  if (action === "send-otp") {
+    try {
+      const { userId, chatId } = payload;
+      if (!userId || !chatId) throw new Error("Missing parameters");
+      
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const expiresAt = new Date(Date.now() + 5 * 60000).toISOString(); // 5 mins
+      
+      const supabaseUrl = getEnv("SUPABASE_URL");
+      const supabaseKey = getEnv("SUPABASE_SERVICE_ROLE_KEY") || getEnv("SUPABASE_ANON_KEY");
+      const TELEGRAM_BOT_TOKEN = getEnv("TELEGRAM_BOT_TOKEN");
+      
+      if (supabaseUrl && supabaseKey) {
+        await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${userId}`, {
+          method: "PATCH",
+          headers: {
+            "apikey": supabaseKey,
+            "Authorization": `Bearer ${supabaseKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ otp_code: code, otp_expires_at: expiresAt })
+        });
+      }
+      
+      if (TELEGRAM_BOT_TOKEN && chatId) {
+        const msg = `🛡️ <b>EXODUS CHK | OTP</b>\n\nTu código de acceso es: <code>${code}</code>\nExpira en 5 minutos.`;
+        await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: chatId, text: msg, parse_mode: "HTML" })
+        });
+      }
+      
+      return json(200, { ok: true });
     } catch (e: any) {
       return json(200, { ok: false, error: e.message });
     }

@@ -17,7 +17,7 @@ const Settings = lazy(() => import('./pages/Settings'));
 
 // Route guard for protected routes
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { user, loading } = useAuth();
+  const { user, profile, loading } = useAuth();
   
   if (loading) {
     return (
@@ -29,6 +29,10 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   }
   
   if (!user) return <Navigate to="/login" replace />;
+
+  if (profile?.otp_enabled && sessionStorage.getItem('otpVerified') !== 'true') {
+    return <Navigate to="/login" replace />;
+  }
   
   return <>{children}</>;
 };
