@@ -269,7 +269,108 @@ denoServe(async (req: Request) => {
     const text = body.message.text.trim();
     const fromUser = body.message.from.first_name || body.message.from.username || "User";
 
-    if (text.startsWith("!bin ")) {
+    // Gates integration mapping
+    const gateCommandMap: Record<string, string> = {
+      "/str ccn": "stripe-ccn",
+      "/str auth": "stripe-auth",
+      "/amz ca": "amz-ca",
+      "/amz es": "amz-es",
+      "/amz it": "amz-it",
+      "/amz mx": "amz-mx",
+      "/br": "braintree",
+      "/ad": "adyen"
+    };
+
+    let matchedGateCmd = null;
+    let matchedModule = null;
+    for (const [cmd, mod] of Object.entries(gateCommandMap)) {
+      if (text.toLowerCase().startsWith(cmd + " ")) {
+        matchedGateCmd = cmd;
+        matchedModule = mod;
+        break;
+      }
+    }
+
+    if (matchedGateCmd && matchedModule) {
+      const card = text.substring(matchedGateCmd.length + 1).trim();
+      const profile = await getProfileByTelegramId(String(chatId));
+      if (!profile) {
+        await sendMessage(chatId, "⚠️ No estás vinculado. Usa !link <TU_ID>");
+        return json(200, { ok: true });
+      }
+
+      if (profile.subscription_status === 'FREE' && profile.credits <= 0) {
+        await sendMessage(chatId, "❌ No tienes créditos suficientes para usar las Gates.");
+        return json(200, { ok: true });
+      }
+
+      await sendMessage(chatId, "⏳ <b>Procesando tarjeta...</b>");
+
+      const supabaseUrl = getEnv("SUPABASE_URL");
+      const anonKey = getEnv("SUPABASE_ANON_KEY");
+      
+      const res = await fetch(`${supabaseUrl}/functions/v1/tool-runner`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${anonKey}`
+        },
+        body: JSON.stringify({
+          action: "gate-run",
+          module: matchedModule,
+          inputA: card
+        })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const output = data.output || "No response";
+        
+        let statusText = "UNKNOWN";
+        let messageText = output;
+        
+        const match = output.match(/\[(.*?)\] (.*?) - (.*)/);
+        if (match) {
+          statusText = match[1];
+          messageText = match[3];
+        }
+
+        let statusEmoji = "⚠️";
+        if (statusText === "LIVE") statusEmoji = "✅";
+        if (statusText === "DEAD") statusEmoji = "❌";
+
+        const msg = `
+🦎 <b>EXODUS CHK | GATE CHECKER</b> ⚡️
+━━━━━━━━━━━━━━━━
+• <b>Gate:</b> <code>${matchedModule.toUpperCase()}</code>
+• <b>Card:</b> <code>${card}</code>
+• <b>Status:</b> ${statusEmoji} <code>${statusText}</code>
+• <b>Response:</b> ${messageText}
+━━━━━━━━━━━━━━━━
+• <b>Checked by:</b> ${profile.username}
+`;
+        await sendMessage(chatId, msg);
+
+        // Deduct 1 credit if not on an unlimited plan
+        if (!['LIFETIME', 'AVANZADO', 'INTERMEDIO', 'PREMIUM'].includes(profile.subscription_status?.toUpperCase())) {
+           const supabaseKey = getEnv("SUPABASE_SERVICE_ROLE_KEY") || anonKey;
+           await fetch(`${supabaseUrl}/rest/v1/profiles?id=eq.${profile.id}`, {
+             method: "PATCH",
+             headers: {
+               "apikey": supabaseKey,
+               "Authorization": `Bearer ${supabaseKey}`,
+               "Content-Type": "application/json"
+             },
+             body: JSON.stringify({ credits: Math.max(0, profile.credits - 1) })
+           });
+        }
+      } else {
+        await sendMessage(chatId, "❌ Error al conectar con el motor de validación.");
+      }
+      return json(200, { ok: true });
+    }
+
+    if (text.startsWith("!bin ") || text.startsWith("/bin ")) {
       const binInput = text.split(" ")[1];
       const info = await lookupBin(binInput);
       if (info) {
@@ -287,7 +388,7 @@ denoServe(async (req: Request) => {
         await sendMessage(chatId, `❌ BIN no encontrado o formato inválido.`);
       }
     } 
-    else if (text.startsWith("!gen ")) {
+    else if (text.startsWith("!gen ") || text.startsWith("/gen ")) {
       const args = text.split(" ")[1];
       if (!args) {
         await sendMessage(chatId, `❌ Uso correcto: !gen 410550 o !gen 410550xxxxxxxxxx`);
@@ -331,7 +432,7 @@ ${results}━━━━━━━━━━━━━━━━
 
       await sendMessage(chatId, msg);
     }
-    else if (text.startsWith("!vbv ")) {
+    else if (text.startsWith("!vbv ") || text.startsWith("/vbv ")) {
       // Simulate VBV check
       const cc = text.split(" ")[1];
       if (!cc) return json(200, { ok: true });
@@ -344,7 +445,7 @@ ${results}━━━━━━━━━━━━━━━━
 点 <b>Checked by:</b> ${fromUser}`;
       await sendMessage(chatId, msg);
     }
-    else if (text.startsWith("!rand ")) {
+    else if (text.startsWith("!rand ") || text.startsWith("/rand ")) {
       const parts = text.split(" ");
       let nat = parts.length > 1 ? parts[1] : "US";
       
